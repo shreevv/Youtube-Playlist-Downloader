@@ -1,0 +1,46 @@
+# Python virtual environments
+.venv/
+venv/
+env/
+
+# Caches & bytecode
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Build & packaging outputs
+build/
+dist/
+*.egg-info/
+*.spec.bak
+
+# Local runtime data, history, logs & personal downloads
+data/
+downloads/
+Downloads/
+*.db
+*.db-shm
+*.db-wal
+*.log
+archive.txt
+cookies.txt
+*.part
+*.part-Frag*
+*.ytdl
+*.merging.*
+
+# Secrets & environment
+.env
+.env.*
+*.pem
+*.key
+
+# IDE & OS metadata
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
