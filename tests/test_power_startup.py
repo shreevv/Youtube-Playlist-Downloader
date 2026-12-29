@@ -120,7 +120,8 @@ def test_silent_boot_auto_resume_and_exit_when_done_or_blocked(tmp_path: Path) -
 
 
 def test_single_instance_guard_wakes_running_instance() -> None:
-    import threading
+    import subprocess
+    import sys
 
     from PySide6.QtCore import QEventLoop, QTimer
 
@@ -136,20 +137,20 @@ def test_single_instance_guard_wakes_running_instance() -> None:
         loop.quit()
 
     primary.show_requested.connect(_on_show)
-    notified: list[bool] = []
-
-    def _second_process() -> None:
-        secondary = SingleInstanceGuard(server_name=name)
-        notified.append(secondary.try_notify_existing(send_show=True, timeout_ms=1000))
-
-    t = threading.Thread(target=_second_process, daemon=True)
-    QTimer.singleShot(2500, loop.quit)
-    QTimer.singleShot(20, t.start)
+    helper_code = (
+        "from PySide6.QtCore import QCoreApplication; "
+        "from app.power_startup import SingleInstanceGuard; "
+        "app = QCoreApplication([]); "
+        f"ok = SingleInstanceGuard(server_name={name!r}).try_notify_existing(send_show=True, timeout_ms=2000); "
+        "raise SystemExit(0 if ok else 1)"
+    )
+    proc = subprocess.Popen([sys.executable, "-c", helper_code])
+    QTimer.singleShot(4000, loop.quit)
     loop.exec()
-    t.join(timeout=2.0)
-    assert notified == [True]
-    assert shown == [True]
+    rc = proc.wait(timeout=3.0)
     primary.close()
+    assert rc == 0
+    assert shown == [True]
 
 
 def test_startup_entry_persists_when_enabled_for_task_manager(monkeypatch) -> None:
