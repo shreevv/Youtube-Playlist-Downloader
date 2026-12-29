@@ -12,11 +12,32 @@
 2. Run the installer and follow the setup wizard (creates a Start Menu shortcut and optional Desktop shortcut).
 3. Launch **YouTube Playlist Downloader**.
 
-## Option 2 — Portable ZIP or Standalone EXE
+## Option 2 — Portable ZIP, Linux AppImage & macOS `.dmg`
 
-1. Download `YouTubeDownloader-Portable-Windows-x64.zip` (or `YouTubeDownloader.exe`) from the [Latest Release](https://github.com/shreevv/Youtube-Playlist-Downloader/releases/latest).
-2. Extract or place the executable in any writable folder.
-3. Double-click `YouTubeDownloader.exe`. Local state (`downloader.db`, `archive.txt`, logs) is stored beside the EXE under `data\`, or in `%LOCALAPPDATA%\YouTubePlaylistDownloader` if the directory is read-only.
+1. Download **`YouTubeDownloader-Portable-Windows-x64.zip`** (or `YouTubeDownloader.exe`), **`YouTubeDownloader-Linux-x86_64.AppImage`**, or **`YouTubeDownloader-macOS.dmg`** from the [Latest Release](https://github.com/shreevv/Youtube-Playlist-Downloader/releases/latest).
+2. On Windows, extract to any writable folder and double-click `YouTubeDownloader.exe`. Local state stays beside the EXE under `data\` (or `%LOCALAPPDATA%\YouTubePlaylistDownloader` if read-only).
+
+## Option 3 — Windows Package Manager Manifests (In-Repo)
+
+Verified manifests for `v1.1.0` are provided in the repository (pending upstream community bucket/repo submission):
+
+```powershell
+# WinGet (local manifest)
+winget install --manifest packaging\winget
+
+# Scoop (local manifest)
+scoop install .\packaging\scoop\youtube-playlist-downloader.json
+```
+
+## Headless CLI (`ytpd-cli`)
+
+Install editable from source to access `ytpd-cli`:
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install --no-deps -e .
+ytpd-cli status --json
+ytpd-cli sync --dry-run
+```
 
 ## Verifying Release Checksums
 

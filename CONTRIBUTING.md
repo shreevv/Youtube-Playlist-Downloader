@@ -20,7 +20,7 @@ py -3.12 -m venv .venv
 
 1. **Preserve strict single-request safety:** Do not introduce aggressive concurrent scraping or bypass YouTube access controls/DRM.
 2. **Keep it offline-first:** No telemetry, cloud services, or credential storage.
-3. **Follow the design system:** Keep UI changes aligned with [DESIGN.md](DESIGN.md) and use crisp vector icons from `app/ui/icons.py`.
+3. **Follow the design system:** Keep UI changes aligned with the Obsidian Precision tokens in [docs/architecture.md](docs/architecture.md) and use crisp vector icons from `app/ui/icons.py`.
 4. **Never commit local data or build artifacts:** Ensure `data/`, `.venv/`, `build/`, `dist/`, cookies, and logs stay ignored.
 5. **Add tests** for any new download, recovery, persistence, or UI behavior.
 
