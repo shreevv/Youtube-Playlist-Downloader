@@ -1,10 +1,10 @@
 # PROGRESS.md
 
-**Last Updated:** 2026-12-29 08:57 +05:30  
-**Current Phase:** v1.1.0 — Battery Efficiency & Silent Auto-Resume on Windows Startup  
-**Current Task:** Finalizing clean commits and pushing `clean-main:main` to GitHub  
-**Task Start Time:** 2026-12-29 08:56 +05:30  
-**Task Deadline:** 2026-12-29 09:05 +05:30
+**Last Updated:** 2026-12-29 21:53 +05:30  
+**Current Phase:** v1.1.0 — Task Manager Processes & Startup Apps Visibility Fix  
+**Current Task:** Committing and pushing Task Manager visibility fixes on `clean-main:main`  
+**Task Start Time:** 2026-12-29 21:48 +05:30  
+**Task Deadline:** 2026-12-29 22:00 +05:30
 
 ## Completed Work
 - [x] **Phase 1:** Full audit, `PROJECT_AUDIT.md`, `IMPLEMENTATION_PLAN.md`, `PROGRESS.md`.
@@ -24,9 +24,18 @@
   - Added `tests/test_power_startup.py`; full test suite passed (**24 / 24** in `5.07s`).
   - Rebuilt `dist/YouTubeDownloader.exe` (`96.81 MB`) and smoke-tested: normal offscreen launch alive after 6s; `--background` launch with empty DB exited cleanly (`code=0`, `4.86s`) with `HKCU\...\Run` unregistered.
   - Secret scan clean and concurrency regression check clean (strict 1-video, 1-request-at-a-time preserved).
+  - Pushed initial `v1.1.0` commits (`9bf01ae`, `7c1e2c5`) to `origin/main`.
+- [x] **Task Manager Processes & Startup Apps Visibility Fix:**
+  - Added `packaging/version_info.txt` (`VSVersionInfo` with `FileDescription`, `ProductName`, and `CompanyName` = `YouTube Playlist Downloader`, version `1.1.0.0`) and wired it into `packaging/youtube_downloader.spec`.
+  - Bumped `app/__init__.py` (`__app_name__ = "YouTube Playlist Downloader"`, `__version__ = "1.1.0"`) and `packaging/installer.iss` (`1.1.0`).
+  - Added `SetCurrentProcessExplicitAppUserModelID`, `app.setApplicationDisplayName`, and `--data-dir` CLI support (`app/config.py`, `app/main.py`).
+  - Updated `app/power_startup.py`: keep `HKCU\...\Run\YouTubePlaylistDownloader` registered whenever `auto_resume_on_startup` is enabled (so Task Manager → Startup apps always lists it, without touching `StartupApproved\Run`), refresh stale command values automatically, prefer branded `dist\YouTubeDownloader.exe` with `--data-dir`, and hash `get_data_dir()` for `SingleInstanceGuard` IPC.
+  - Updated `run.bat` to launch `dist\YouTubeDownloader.exe --data-dir data` when built (preserving existing `data\downloader.db` with 9 playlists / 295 completed items), with trailing-backslash quote stripping and `.venv` fallback.
+  - Updated `app/ui/views.py`, `README.md`, `CHANGELOG.md`, and expanded `tests/test_power_startup.py` (**26 / 26** passed in `5.95s`).
+  - Rebuilt `dist\YouTubeDownloader.exe` (`96.8 MB`) with embedded `VERSIONINFO` and verified live GUI (`Description/Product/MainWindowTitle = YouTube Playlist Downloader`, `221.1 MB` RAM, clean close `0` leftover), persistent `HKCU\...\Run` key, and `--background` auto-exit (`code=0`, `4.38s`, `0` running).
 
 ## Pending Work
-- [ ] Commit `v1.1.0` changes on `clean-main` and push `origin clean-main:main`.
+- [ ] Commit Task Manager visibility fixes on `clean-main` and push `origin clean-main:main`.
 
 ## Errors / Blockers Encountered
 - `@google/stitch` CLI not installed → used connected `StitchMCP` directly.
