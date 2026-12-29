@@ -36,7 +36,7 @@ jobs:
       - name: Run tests with coverage
         env:
           QT_QPA_PLATFORM: offscreen
-        run: pytest -v --cov=app --cov-report=term-missing --cov-report=xml:coverage.xml
+        run: python -m pytest -v --cov=app --cov-report=term-missing --cov-report=xml:coverage.xml
 
       - name: Generate SPDX 2.3 SBOM
         run: python packaging/generate_sbom.py --output build/sbom.spdx.json

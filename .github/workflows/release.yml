@@ -35,7 +35,7 @@ jobs:
       - name: Run automated test suite
         env:
           QT_QPA_PLATFORM: offscreen
-        run: pytest -v --cov=app --cov-report=term-missing
+        run: python -m pytest -v --cov=app --cov-report=term-missing
 
       - name: Generate branding assets & SPDX SBOM
         env:
