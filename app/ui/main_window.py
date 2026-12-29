@@ -1163,6 +1163,20 @@ class MainWindow(QMainWindow):
         )[:4]
         self._sync_widget_list(active_first, self.dash_list_layout, self._dash_widgets, self.dash_empty)
 
+    def showEvent(self, event) -> None:  # noqa: N802
+        super().showEvent(event)
+        self.qm.set_ui_visible(True)
+        self.refresh_queue()
+
+    def hideEvent(self, event) -> None:  # noqa: N802
+        super().hideEvent(event)
+        self.qm.set_ui_visible(False)
+
+    def changeEvent(self, event) -> None:  # noqa: N802
+        super().changeEvent(event)
+        if event.type() == event.Type.WindowStateChange:
+            self.qm.set_ui_visible(not self.isMinimized() and self.isVisible())
+
     def closeEvent(self, event) -> None:  # noqa: N802
         self.thumb_loader.shutdown()
         self.repair_view.shutdown()

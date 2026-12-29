@@ -183,6 +183,12 @@ class AppSettings:
     auto_update_playlists: bool = False
     auto_update_interval_minutes: int = 60
 
+    # Battery efficiency & silent Windows auto-resume
+    auto_resume_on_startup: bool = True
+    startup_delay_seconds: int = 15
+    battery_saver_mode: bool = True
+    progress_save_interval_seconds: int = 10
+
     def normalized(self) -> "AppSettings":
         """Clamp invalid numeric values into safe operating bounds."""
         self.delay_min_seconds = max(0, min(600, int(self.delay_min_seconds)))
@@ -200,6 +206,8 @@ class AppSettings:
         self.stream_buffer_mb = max(1, min(128, int(self.stream_buffer_mb)))
         self.faststart_max_mb = max(0, min(5000, int(self.faststart_max_mb)))
         self.merge_timeout_minutes = max(5, min(240, int(self.merge_timeout_minutes)))
+        self.startup_delay_seconds = max(0, min(180, int(self.startup_delay_seconds)))
+        self.progress_save_interval_seconds = max(2, min(60, int(self.progress_save_interval_seconds)))
         self.subtitle_languages = (self.subtitle_languages or "en").strip() or "en"
         if self.merge_output_format not in {"mp4", "mkv", "webm"}:
             self.merge_output_format = "mp4"

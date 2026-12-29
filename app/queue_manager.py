@@ -27,6 +27,7 @@ from app.traffic import (
     classify_error,
     format_duration,
 )
+from app.power_startup import is_on_battery, sync_startup_registration
 
 logger = logging.getLogger("yt_downloader.queue")
 
@@ -122,12 +123,15 @@ class QueueManager(QObject):
     notification = Signal(str, str)  # level, message
     history_changed = Signal()
     playlists_changed = Signal()
+    background_idle = Signal()  # emitted in background mode when no work can proceed
 
     def __init__(
         self,
         db: Database,
         engine: Optional[DownloadEngine] = None,
         backoff: Optional[BackoffPolicy] = None,
+        auto_resume_on_boot: bool = False,
+        manage_startup: bool = False,
         parent: Optional[QObject] = None,
     ) -> None:
         super().__init__(parent)
@@ -135,15 +139,26 @@ class QueueManager(QObject):
         self.engine = engine or DownloadEngine()
         self.backoff = backoff or BackoffPolicy()
         self.settings: AppSettings = self.db.load_settings()
+        self._auto_resume_on_boot = auto_resume_on_boot
+        self._manage_startup = manage_startup
+        self._ui_visible = not auto_resume_on_boot
 
         # Crash/restart recovery: return in-flight items to Waiting and sync archive.
         recovered = self.db.reset_interrupted_downloads()
+        resumed_paused = 0
+        requeued_failed = 0
+        if auto_resume_on_boot:
+            # On silent Windows restart, also automatically resume paused or errored playlists.
+            resumed_paused = self.db.resume_paused_items()
+            requeued_failed = self.db.requeue_failed_items(include_skipped=False)
+
         archive_path = resolve_archive_path(self.settings)
         self.db.sync_archive_file(archive_path)
-        if recovered:
+        if recovered or resumed_paused or requeued_failed:
             self._emit_log(
                 "info",
-                f"Recovered {recovered} interrupted item(s) from previous session; ready to resume.",
+                f"Startup recovery: {recovered} interrupted, {resumed_paused} paused, "
+                f"{requeued_failed} failed item(s) prepared to resume.",
             )
 
         self._user_paused = False
@@ -158,23 +173,26 @@ class QueueManager(QObject):
         self._recovery_state = RecoveryState(active=False)
         self._consecutive_429 = 0
         self._last_progress_persist: dict[int, float] = {}
+        self._last_ui_progress_emit: dict[int, float] = {}
         self._update_check_queue: list[int] = []
         self._checking_updates = False
 
-        # Timer-driven scheduler (never blocks, updates countdowns every second).
+        # Ultra-battery-efficient single-shot wake timer (ZERO idle wakeups!).
         self._tick_timer = QTimer(self)
-        self._tick_timer.setInterval(1000)
+        self._tick_timer.setSingleShot(True)
         self._tick_timer.timeout.connect(self._tick)
-        self._tick_timer.start()
 
-        # Automatic playlist updates timer (configurable interval).
+        # Automatic playlist updates timer (disabled in silent background mode).
         self._auto_update_timer = QTimer(self)
         self._auto_update_timer.timeout.connect(self.check_playlist_updates)
         self._configure_auto_update_timer()
 
-        # Auto-report unfinished queue on startup without hammering YouTube before user inspects.
         stats = self.db.get_queue_stats()
-        if stats["remaining"] > 0:
+        self.has_boot_work = stats["remaining"] > 0
+        if auto_resume_on_boot:
+            # Stay paused only until main.py's single-shot network-settle delay invokes start_background_resume().
+            self._user_paused = True
+        elif stats["remaining"] > 0:
             self._user_paused = True
             self._emit_status(
                 "Paused",
@@ -182,6 +200,8 @@ class QueueManager(QObject):
             )
         else:
             self._emit_status("Ready", "Paste a YouTube video or playlist URL to begin.")
+
+        self._sync_startup_entry(stats)
 
     # ---- Public control API ---------------------------------------------
 
@@ -197,11 +217,36 @@ class QueueManager(QObject):
     def recovery_state(self) -> RecoveryState:
         return self._recovery_state
 
+    def set_ui_visible(self, visible: bool) -> None:
+        """Gate UI repaints and 1-second countdown ticks when hidden or minimized."""
+        changed = self._ui_visible != visible
+        self._ui_visible = visible
+        if changed:
+            self._schedule_next_wake()
+
+    def start_background_resume(self) -> None:
+        """Execute Resume automatically after Windows login network settle delay."""
+        if self._shutdown:
+            return
+        stats = self.db.get_queue_stats()
+        if stats["remaining"] <= 0:
+            self._sync_startup_entry(stats)
+            self.background_idle.emit()
+            return
+        self._emit_log("info", "Auto-resuming unfinished queue silently in background.")
+        self.resume()
+
+    def _sync_startup_entry(self, stats: Optional[dict[str, int]] = None) -> None:
+        if not self._manage_startup:
+            return
+        sync_startup_registration(self.settings, stats if stats is not None else self.db.get_queue_stats())
+
     def update_settings(self, new_settings: AppSettings) -> None:
         self.settings = new_settings.normalized()
         self.db.save_settings(self.settings)
         self.db.sync_archive_file(resolve_archive_path(self.settings))
         self._configure_auto_update_timer()
+        self._sync_startup_entry()
         self._emit_log("info", "Settings saved.")
         self.notification.emit("info", "Settings saved.")
 
@@ -311,6 +356,7 @@ class QueueManager(QObject):
             if start_immediately:
                 self._user_paused = False
             self.queue_changed.emit()
+            self._sync_startup_entry()
             if start_immediately:
                 self._tick()
         else:
@@ -324,6 +370,7 @@ class QueueManager(QObject):
     def pause(self) -> None:
         self._user_paused = True
         self._next_start_at = None
+        self._tick_timer.stop()
         if self._active_worker is not None:
             self._emit_log("info", "Pausing current download gracefully...")
             self._active_worker.request_cancel()
@@ -331,6 +378,7 @@ class QueueManager(QObject):
             self.db.pause_all_active()
             self._emit_status("Paused", "Queue paused. Progress and order preserved.")
             self.queue_changed.emit()
+        self._sync_startup_entry()
 
     def resume(self) -> None:
         """Resume sequential queue (also clears an active Smart Recovery wait)."""
@@ -367,12 +415,14 @@ class QueueManager(QObject):
             self._active_worker.request_cancel()
         self.db.remove_queue_item(item_id)
         self.queue_changed.emit()
+        self._sync_startup_entry()
 
     def clear_completed(self) -> int:
         removed = self.db.clear_completed_items()
         if removed:
             self._emit_log("info", f"Cleared {removed} completed item(s) from view (kept in SQLite history & archive).")
             self.queue_changed.emit()
+            self._sync_startup_entry()
         return removed
 
     def check_playlist_updates(self, playlist_ids: Optional[list[int]] = None) -> None:
@@ -405,15 +455,44 @@ class QueueManager(QObject):
                 self.db.set_queue_item_status(self._active_item.id, ItemStatus.WAITING)
         for worker in list(self._extract_workers):
             worker.wait(1500)
+        self._sync_startup_entry()
 
-    # ---- Timer loop -----------------------------------------------------
+    # ---- Adaptive event-driven timer (0 idle wakeups) -------------------
 
     def _configure_auto_update_timer(self) -> None:
         self._auto_update_timer.stop()
-        if self.settings.auto_update_playlists:
+        # Never keep a periodic update timer alive in silent background resume mode.
+        if self.settings.auto_update_playlists and not self._auto_resume_on_boot:
             interval_ms = max(5, self.settings.auto_update_interval_minutes) * 60 * 1000
             self._auto_update_timer.setInterval(interval_ms)
             self._auto_update_timer.start()
+
+    def _arm_wake_until(self, deadline_epoch: float) -> None:
+        if self._shutdown:
+            return
+        remaining_ms = max(50, int((deadline_epoch - time.time()) * 1000))
+        # When UI is visible, tick once per second for live countdown labels.
+        # When hidden / running silently in background, sleep straight to the exact deadline (1 wakeup!).
+        wait_ms = min(1000, remaining_ms) if self._ui_visible else remaining_ms
+        self._tick_timer.start(wait_ms)
+
+    def _schedule_next_wake(self) -> None:
+        self._tick_timer.stop()
+        if self._shutdown or self.is_downloading:
+            return
+        now = time.time()
+        if self._recovery_state.active and self._recovery_pause_until is not None:
+            if self._recovery_state.auto_resume_enabled:
+                self._arm_wake_until(self._recovery_pause_until)
+            return
+        if self._user_paused:
+            return
+        if self._next_start_at is not None and self._next_start_at > now:
+            self._arm_wake_until(self._next_start_at)
+            return
+        soonest_retry = self.db.get_soonest_retry_at()
+        if soonest_retry is not None:
+            self._arm_wake_until(soonest_retry)
 
     def _tick(self) -> None:
         if self._shutdown:
@@ -429,50 +508,65 @@ class QueueManager(QObject):
             self._recovery_state.completed_count = stats["completed"]
             self._recovery_state.remaining_count = stats["remaining"]
             self._recovery_state.total_count = stats["total"]
-            self.recovery_changed.emit(self._recovery_state)
+            if self._ui_visible:
+                self.recovery_changed.emit(self._recovery_state)
 
             if self._recovery_state.auto_resume_enabled:
                 if remaining > 0:
-                    self._emit_status(
-                        "Auto Recovery",
-                        f"WAITING – HTTP 429 cooldown. Auto-resume in {format_duration(remaining)} "
-                        f"({stats['completed']}/{stats['total']} completed).",
-                    )
+                    if self._ui_visible:
+                        self._emit_status(
+                            "Auto Recovery",
+                            f"WAITING – HTTP 429 cooldown. Auto-resume in {format_duration(remaining)} "
+                            f"({stats['completed']}/{stats['total']} completed).",
+                        )
+                    self._arm_wake_until(self._recovery_pause_until)
                     return
                 self._emit_log("info", "Smart Recovery cooldown finished — resuming queue.")
                 self._clear_recovery("Cooldown completed; auto-resuming.")
                 self._user_paused = False
             else:
+                self._tick_timer.stop()
+                if not self._ui_visible:
+                    self.background_idle.emit()
                 return
 
         if self._user_paused or self.is_downloading:
+            self._tick_timer.stop()
             return
 
         # Inter-video polite delay countdown.
         if self._next_start_at is not None:
-            remaining = int(round(self._next_start_at - now))
-            if remaining > 0:
-                stats = self.db.get_queue_stats()
-                self._emit_status(
-                    "Waiting",
-                    f"WAITING – Next video in {remaining}s ({stats['completed']}/{stats['total']} completed).",
-                )
+            remaining = self._next_start_at - now
+            if remaining > 0.05:
+                if self._ui_visible:
+                    stats = self.db.get_queue_stats()
+                    self._emit_status(
+                        "Waiting",
+                        f"WAITING – Next video in {max(1, int(round(remaining)))}s ({stats['completed']}/{stats['total']} completed).",
+                    )
+                self._arm_wake_until(self._next_start_at)
                 return
             self._next_start_at = None
 
         next_item = self.db.get_next_pending_item(now_epoch=now)
         if next_item is not None:
+            self._tick_timer.stop()
             self._start_item_download(next_item)
             return
 
-        # If retries are pending in the future, show live countdown.
+        # If retries are pending in the future, sleep directly until soonest retry (or 1s if UI visible).
         soonest_retry = self.db.get_soonest_retry_at()
         if soonest_retry is not None:
-            wait_s = max(1, int(round(soonest_retry - now)))
-            self._emit_status("Retrying", f"WAITING – Next retry attempt in {format_duration(wait_s)}.")
+            if self._ui_visible:
+                wait_s = max(1, int(round(soonest_retry - now)))
+                self._emit_status("Retrying", f"WAITING – Next retry attempt in {format_duration(wait_s)}.")
+            self._arm_wake_until(soonest_retry)
             return
 
+        # Completely idle — ZERO running timers!
+        self._tick_timer.stop()
         stats = self.db.get_queue_stats()
+        self._sync_startup_entry(stats)
         if stats["total"] > 0 and stats["remaining"] == 0:
             if stats["failed"] > 0:
                 self._emit_status(
@@ -486,6 +580,10 @@ class QueueManager(QObject):
                 )
         else:
             self._emit_status("Ready", "Queue is empty. Paste a YouTube URL to begin.")
+
+        # If running silently in background, exit immediately so zero battery/RAM is used.
+        if not self._ui_visible and not self._checking_updates:
+            self.background_idle.emit()
 
     # ---- Worker lifecycle -----------------------------------------------
 
@@ -523,7 +621,11 @@ class QueueManager(QObject):
 
     def _on_download_progress(self, item_id: int, prog: DownloadProgress) -> None:
         now = time.monotonic()
-        if now - self._last_progress_persist.get(item_id, 0.0) >= 0.75 or prog.percent >= 99.0:
+        # Battery-friendly SQLite persistence: every 10s (15s on battery), plus >=99%.
+        persist_interval = float(max(2, self.settings.progress_save_interval_seconds))
+        if self.settings.battery_saver_mode and is_on_battery():
+            persist_interval = max(persist_interval, 15.0)
+        if now - self._last_progress_persist.get(item_id, 0.0) >= persist_interval or prog.percent >= 99.0:
             self._last_progress_persist[item_id] = now
             self.db.update_queue_item_progress(
                 item_id=item_id,
@@ -534,10 +636,16 @@ class QueueManager(QObject):
                 total_bytes=prog.total_bytes,
                 file_path=prog.filename,
             )
-        self.item_progress.emit(item_id, prog.percent, prog.speed_bps, prog.eta_seconds)
-        self.item_stage.emit(item_id, prog.percent, prog.speed_bps, prog.eta_seconds, prog.stage or "")
-        if prog.status == "processing" and prog.stage:
-            self._emit_status("Merging", prog.stage)
+
+        # Skip all UI redraw signals when window is hidden/minimized or in silent background mode.
+        if not self._ui_visible:
+            return
+        if now - self._last_ui_progress_emit.get(item_id, 0.0) >= 0.5 or prog.percent >= 99.0 or prog.status == "processing":
+            self._last_ui_progress_emit[item_id] = now
+            self.item_progress.emit(item_id, prog.percent, prog.speed_bps, prog.eta_seconds)
+            self.item_stage.emit(item_id, prog.percent, prog.speed_bps, prog.eta_seconds, prog.stage or "")
+            if prog.status == "processing" and prog.stage:
+                self._emit_status("Merging", prog.stage)
 
     def _on_worker_log(self, level: str, message: str) -> None:
         self._emit_log(level, message)
@@ -595,7 +703,9 @@ class QueueManager(QObject):
             self.history_changed.emit()
             self.playlists_changed.emit()
             self.queue_changed.emit()
+            self._sync_startup_entry()
             self._schedule_inter_video_delay()
+            self._tick()
             return
 
         self._handle_download_error(item, result)
@@ -639,6 +749,8 @@ class QueueManager(QObject):
             )
             self.history_changed.emit()
         self.queue_changed.emit()
+        self._sync_startup_entry()
+        self._schedule_next_wake()
 
     def _handle_download_error(self, item: QueueItem, result: DownloadResult) -> None:
         assert item.id is not None
@@ -686,7 +798,13 @@ class QueueManager(QObject):
             self._emit_log("warning", f"{classified.summary} {action}.")
             self.recovery_changed.emit(self._recovery_state)
             self.queue_changed.emit()
+            self._sync_startup_entry(stats)
             self._emit_status("Auto Recovery", classified.summary)
+            if auto_ok:
+                self._schedule_next_wake()
+            elif not self._ui_visible:
+                # Auto-resume exhausted in background — exit cleanly instead of draining battery.
+                self.background_idle.emit()
             return
 
         if classified.pauses_queue:
@@ -717,7 +835,11 @@ class QueueManager(QObject):
             self._emit_log("error", f"{classified.summary} {classified.recommendation}")
             self.recovery_changed.emit(self._recovery_state)
             self.queue_changed.emit()
+            self._sync_startup_entry(stats)
             self._emit_status("Action Needed", classified.summary)
+            if not self._ui_visible:
+                # Non-recoverable blocker (bot check/disk/ffmpeg) — exit cleanly until user opens app.
+                self.background_idle.emit()
             return
 
         if not classified.retryable:
@@ -735,7 +857,9 @@ class QueueManager(QObject):
             self._emit_log("warning", f"Skipped #{item.playlist_index:03d} ({item.title}): {classified.summary}")
             self.history_changed.emit()
             self.queue_changed.emit()
+            self._sync_startup_entry()
             self._schedule_inter_video_delay(min_override=1, max_override=3)
+            self._tick()
             return
 
         # Retryable error (403, 503, throttled, network timeout, unknown).
@@ -786,7 +910,9 @@ class QueueManager(QObject):
             self.history_changed.emit()
 
         self.queue_changed.emit()
+        self._sync_startup_entry()
         self._schedule_inter_video_delay(min_override=2, max_override=5)
+        self._tick()
 
     def _schedule_inter_video_delay(
         self, min_override: Optional[int] = None, max_override: Optional[int] = None
@@ -802,6 +928,7 @@ class QueueManager(QObject):
         if delay > 0:
             self._next_start_at = time.time() + delay
             self._emit_log("info", f"Waiting {delay:.1f}s before next video (Smart Traffic Protection).")
+            self._schedule_next_wake()
         else:
             self._next_start_at = None
 
@@ -889,6 +1016,7 @@ class QueueManager(QObject):
             )
             self._user_paused = False
             self.queue_changed.emit()
+            self._sync_startup_entry()
             self._tick()
         else:
             msg = (

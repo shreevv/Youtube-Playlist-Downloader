@@ -371,7 +371,41 @@ class SettingsView(QWidget):
         self.auto_update_interval_spin.setSuffix(" minutes")
         au_form.addRow("Check interval:", self.auto_update_interval_spin)
 
-        tabs.addTab(_scroll_wrap(au), "Auto Updates")
+        power_note = QLabel(
+            "Battery & Silent Restart Resume: When unfinished or paused downloads remain, "
+            "a lightweight Windows Startup entry silently resumes them in the background after restart "
+            "(zero visible window, low CPU priority, zero idle polling) and exits immediately when done. "
+            "When the queue is empty or completed, the Startup entry is removed automatically."
+        )
+        power_note.setWordWrap(True)
+        power_note.setObjectName("mutedText")
+        au_form.addRow(power_note)
+
+        self.auto_resume_startup_check = QCheckBox(
+            "Silently resume unfinished/errored downloads in background on Windows restart"
+        )
+        self.auto_resume_startup_check.setChecked(settings.auto_resume_on_startup)
+        au_form.addRow("", self.auto_resume_startup_check)
+
+        self.startup_delay_spin = QSpinBox()
+        self.startup_delay_spin.setRange(0, 180)
+        self.startup_delay_spin.setValue(settings.startup_delay_seconds)
+        self.startup_delay_spin.setSuffix(" s")
+        au_form.addRow("Network settle delay on boot:", self.startup_delay_spin)
+
+        self.battery_saver_check = QCheckBox(
+            "Battery saver mode (low process priority & reduced SQLite writes)"
+        )
+        self.battery_saver_check.setChecked(settings.battery_saver_mode)
+        au_form.addRow("", self.battery_saver_check)
+
+        self.progress_save_spin = QSpinBox()
+        self.progress_save_spin.setRange(2, 60)
+        self.progress_save_spin.setValue(settings.progress_save_interval_seconds)
+        self.progress_save_spin.setSuffix(" s")
+        au_form.addRow("Progress save interval:", self.progress_save_spin)
+
+        tabs.addTab(_scroll_wrap(au), "Power && Updates")
 
         if show_save_button:
             footer = QHBoxLayout()
@@ -432,6 +466,10 @@ class SettingsView(QWidget):
         self.ffmpeg_edit.setText(s.ffmpeg_path)
         self.auto_update_check.setChecked(s.auto_update_playlists)
         self.auto_update_interval_spin.setValue(s.auto_update_interval_minutes)
+        self.auto_resume_startup_check.setChecked(s.auto_resume_on_startup)
+        self.startup_delay_spin.setValue(s.startup_delay_seconds)
+        self.battery_saver_check.setChecked(s.battery_saver_mode)
+        self.progress_save_spin.setValue(s.progress_save_interval_seconds)
         self._update_cookie_fields()
         self._refresh_ffmpeg_status()
 
@@ -525,6 +563,10 @@ class SettingsView(QWidget):
             ffmpeg_path=self.ffmpeg_edit.text().strip(),
             auto_update_playlists=self.auto_update_check.isChecked(),
             auto_update_interval_minutes=self.auto_update_interval_spin.value(),
+            auto_resume_on_startup=self.auto_resume_startup_check.isChecked(),
+            startup_delay_seconds=self.startup_delay_spin.value(),
+            battery_saver_mode=self.battery_saver_check.isChecked(),
+            progress_save_interval_seconds=self.progress_save_spin.value(),
         ).normalized()
 
 
