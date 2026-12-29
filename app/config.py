@@ -11,6 +11,25 @@ import sys
 
 from app.models import AppSettings
 
+_data_dir_override: Path | None = None
+
+
+def set_data_dir_override(path: str | Path | None) -> Path | None:
+    """Override the writable data directory (used with --data-dir)."""
+    global _data_dir_override
+    if path is None or not str(path).strip():
+        _data_dir_override = None
+        return None
+    resolved = Path(path).expanduser().resolve()
+    resolved.mkdir(parents=True, exist_ok=True)
+    _data_dir_override = resolved
+    return resolved
+
+
+def get_data_dir_override() -> Path | None:
+    """Return the explicit --data-dir override, if any."""
+    return _data_dir_override
+
 
 def is_frozen() -> bool:
     """Return True when running from a PyInstaller bundle."""
@@ -26,6 +45,10 @@ def get_app_dir() -> Path:
 
 def get_data_dir() -> Path:
     """Return the writable local offline data directory (portable-first)."""
+    if _data_dir_override is not None:
+        _data_dir_override.mkdir(parents=True, exist_ok=True)
+        return _data_dir_override
+
     app_dir = get_app_dir()
     local_data = app_dir / "data"
     if not is_frozen():

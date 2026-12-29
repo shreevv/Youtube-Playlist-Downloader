@@ -372,10 +372,11 @@ class SettingsView(QWidget):
         au_form.addRow("Check interval:", self.auto_update_interval_spin)
 
         power_note = QLabel(
-            "Battery & Silent Restart Resume: When unfinished or paused downloads remain, "
-            "a lightweight Windows Startup entry silently resumes them in the background after restart "
-            "(zero visible window, low CPU priority, zero idle polling) and exits immediately when done. "
-            "When the queue is empty or completed, the Startup entry is removed automatically."
+            "Battery & Silent Restart Resume: When enabled, YouTube Playlist Downloader stays listed "
+            "in Windows Task Manager \u2192 Startup apps so you can control it anytime. On restart, "
+            "if unfinished, paused, or retryable failed downloads remain, it silently resumes them "
+            "in the background (zero visible window, low CPU priority, zero idle polling) and exits "
+            "immediately when done. If nothing is queued, it closes immediately and uses zero resources."
         )
         power_note.setWordWrap(True)
         power_note.setObjectName("mutedText")

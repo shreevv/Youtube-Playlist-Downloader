@@ -106,6 +106,7 @@ exe = EXE(
     runtime_tmpdir=None,
     console=False,
     icon=str(ROOT / "assets" / "app_icon.ico"),
+    version=str(ROOT / "packaging" / "version_info.txt"),
     disable_windowed_traceback=False,
     argv_emulation=False,
     target_arch=None,

@@ -149,3 +149,72 @@ def test_single_instance_guard_wakes_running_instance() -> None:
     assert notified == [True]
     assert shown == [True]
     primary.close()
+
+
+def test_startup_entry_persists_when_enabled_for_task_manager(monkeypatch) -> None:
+    """Task Manager -> Startup apps must keep the entry listed whenever the setting is enabled."""
+    import app.power_startup as ps
+
+    state: dict[str, object] = {"cmd": None, "calls": []}
+
+    monkeypatch.setattr(ps, "get_registered_startup_command", lambda: state["cmd"])
+    monkeypatch.setattr(ps, "get_startup_command", lambda: '"C:\\App\\YouTubeDownloader.exe" --background')
+
+    def _fake_set(enabled: bool) -> bool:
+        state["calls"].append(enabled)
+        state["cmd"] = ps.get_startup_command() if enabled else None
+        return True
+
+    monkeypatch.setattr(ps, "set_startup_registered", _fake_set)
+
+    empty_stats = {"waiting": 0, "downloading": 0, "retrying": 0, "paused": 0, "failed": 0, "completed": 5}
+    assert ps.sync_startup_registration(AppSettings(auto_resume_on_startup=True), empty_stats) is True
+    assert state["cmd"] == '"C:\\App\\YouTubeDownloader.exe" --background'
+    assert state["calls"] == [True]
+
+    # Same command already registered -> no redundant registry write.
+    assert ps.sync_startup_registration(AppSettings(auto_resume_on_startup=True), empty_stats) is True
+    assert state["calls"] == [True]
+
+    # Stale pythonw command -> refreshed automatically to branded EXE command.
+    state["cmd"] = '"C:\\Python\\pythonw.exe" "C:\\App\\main.py" --background'
+    assert ps.sync_startup_registration(AppSettings(auto_resume_on_startup=True), empty_stats) is True
+    assert state["cmd"] == '"C:\\App\\YouTubeDownloader.exe" --background'
+    assert state["calls"] == [True, True]
+
+    # Setting turned off -> removed cleanly.
+    assert ps.sync_startup_registration(AppSettings(auto_resume_on_startup=False), empty_stats) is True
+    assert state["cmd"] is None
+    assert state["calls"] == [True, True, False]
+
+
+def test_parse_cli_args_data_dir_and_version_info(tmp_path: Path) -> None:
+    from app.config import get_data_dir, set_data_dir_override
+    from app.main import parse_cli_args
+    import app.power_startup as ps
+
+    bg, dd, qt = parse_cli_args(["--background", "--data-dir", str(tmp_path), "-platform", "offscreen"])
+    assert bg is True
+    assert dd == str(tmp_path)
+    assert qt == ["-platform", "offscreen"]
+
+    bg2, dd2, qt2 = parse_cli_args([f"--data-dir={tmp_path}"])
+    assert bg2 is False
+    assert dd2 == str(tmp_path)
+    assert qt2 == []
+
+    prev = set_data_dir_override(tmp_path)
+    try:
+        assert get_data_dir() == tmp_path.resolve()
+        cmd = ps.get_startup_command()
+        assert "--background" in cmd
+        assert f'--data-dir "{tmp_path.resolve()}"' in cmd
+    finally:
+        set_data_dir_override(None)
+    assert prev == tmp_path.resolve()
+
+    vi = Path(__file__).resolve().parent.parent / "packaging" / "version_info.txt"
+    text = vi.read_text(encoding="utf-8")
+    assert 'StringStruct("FileDescription", "YouTube Playlist Downloader")' in text
+    assert 'StringStruct("ProductName", "YouTube Playlist Downloader")' in text
+    assert 'StringStruct("CompanyName", "YouTube Playlist Downloader")' in text

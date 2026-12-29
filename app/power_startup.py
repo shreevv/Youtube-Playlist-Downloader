@@ -16,14 +16,27 @@ from typing import Optional
 from PySide6.QtCore import QObject, Signal
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 
-from app.config import get_app_dir, is_frozen
+from app.config import get_app_dir, get_data_dir, get_data_dir_override, is_frozen
 from app.models import AppSettings
 
 logger = logging.getLogger("yt_downloader.power")
 
 RUN_KEY_PATH = r"Software\Microsoft\Windows\CurrentVersion\Run"
 RUN_VALUE_NAME = "YouTubePlaylistDownloader"
+APP_USER_MODEL_ID = "YouTubePlaylistDownloader.Desktop.1"
 _BELOW_NORMAL_PRIORITY_CLASS = 0x00004000
+
+
+def set_windows_app_id(app_id: str = APP_USER_MODEL_ID) -> bool:
+    """Set explicit AppUserModelID so Windows Task Manager/Taskbar identify the app cleanly."""
+    if os.name != "nt":
+        return False
+    try:
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(app_id)
+        return True
+    except Exception as exc:
+        logger.debug("Could not set AppUserModelID: %s", exc)
+        return False
 
 
 def set_background_process_priority() -> bool:
@@ -65,33 +78,52 @@ def is_on_battery() -> Optional[bool]:
     return None
 
 
-def get_startup_command() -> str:
+def get_startup_command(data_dir_override: Optional[Path] = None) -> str:
     """Return the exact Windows Run command launching this app silently with --background."""
+    override = data_dir_override if data_dir_override is not None else get_data_dir_override()
+
     if is_frozen():
         exe_path = Path(sys.executable).resolve()
-        return f'"{exe_path}" --background'
+        cmd = f'"{exe_path}" --background'
+        if override is not None:
+            cmd += f' --data-dir "{override.resolve()}"'
+        return cmd
 
-    # Prefer pythonw.exe when running from source so Windows shows zero console window.
+    # Prefer the branded EXE when built so Task Manager -> Startup apps shows
+    # "YouTube Playlist Downloader" (not "Python") while keeping the same data folder.
+    dist_exe = get_app_dir() / "dist" / "YouTubeDownloader.exe"
+    if dist_exe.is_file():
+        data_dir = (override if override is not None else get_data_dir()).resolve()
+        return f'"{dist_exe.resolve()}" --background --data-dir "{data_dir}"'
+
+    # Fall back to pythonw.exe when running from source without a built EXE.
     py_exe = Path(sys.executable).resolve()
     pythonw = py_exe.with_name("pythonw.exe")
     runner = pythonw if pythonw.is_file() else py_exe
     main_py = (get_app_dir() / "main.py").resolve()
-    return f'"{runner}" "{main_py}" --background'
+    cmd = f'"{runner}" "{main_py}" --background'
+    if override is not None:
+        cmd += f' --data-dir "{override.resolve()}"'
+    return cmd
 
 
-def is_startup_registered() -> bool:
+def get_registered_startup_command() -> Optional[str]:
     if os.name != "nt":
-        return False
+        return None
     try:
         import winreg
 
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY_PATH, 0, winreg.KEY_READ) as key:
             val, _ = winreg.QueryValueEx(key, RUN_VALUE_NAME)
-            return bool(val)
+            return str(val) if val else None
     except FileNotFoundError:
-        return False
+        return None
     except OSError:
-        return False
+        return None
+
+
+def is_startup_registered() -> bool:
+    return bool(get_registered_startup_command())
 
 
 def set_startup_registered(enabled: bool) -> bool:
@@ -131,17 +163,31 @@ def has_resumable_work(stats: dict[str, int]) -> bool:
     ) > 0
 
 
-def sync_startup_registration(settings: AppSettings, stats: dict[str, int]) -> bool:
-    """Keep HKCU Run entry registered ONLY when auto-resume is enabled and work remains."""
-    should_register = bool(settings.auto_resume_on_startup) and has_resumable_work(stats)
-    currently = is_startup_registered()
-    if should_register == currently:
+def sync_startup_registration(
+    settings: AppSettings, stats: Optional[dict[str, int]] = None
+) -> bool:
+    """Keep HKCU Run entry registered whenever auto-resume is enabled.
+
+    This guarantees the app remains visible in Windows Task Manager -> Startup apps.
+    When Windows restarts with no unfinished downloads, --background exits immediately
+    instead of staying resident. Existing Task Manager disable state in
+    StartupApproved\\Run is never modified.
+    """
+    _ = stats  # kept for backward-compatible callers
+    should_register = bool(settings.auto_resume_on_startup)
+    current_cmd = get_registered_startup_command()
+    if should_register:
+        desired_cmd = get_startup_command()
+        if current_cmd == desired_cmd:
+            return True
+        return set_startup_registered(True)
+    if current_cmd is None:
         return True
-    return set_startup_registered(should_register)
+    return set_startup_registered(False)
 
 
 def _ipc_server_name() -> str:
-    digest = hashlib.sha1(str(get_app_dir()).lower().encode("utf-8")).hexdigest()[:12]
+    digest = hashlib.sha1(str(get_data_dir().resolve()).lower().encode("utf-8")).hexdigest()[:12]
     return f"yt_playlist_dl_{digest}"
 
 

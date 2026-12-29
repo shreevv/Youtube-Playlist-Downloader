@@ -2,7 +2,7 @@
 ; Built in CI via: iscc packaging/installer.iss
 
 #define MyAppName "YouTube Playlist Downloader"
-#define MyAppVersion "1.0.0"
+#define MyAppVersion "1.1.0"
 #define MyAppPublisher "YouTube Playlist Downloader"
 #define MyAppURL "https://github.com/shreevv/Youtube-Playlist-Downloader"
 #define MyAppExeName "YouTubeDownloader.exe"
