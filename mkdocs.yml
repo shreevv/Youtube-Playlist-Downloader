@@ -1,0 +1,50 @@
+site_name: YouTube Playlist Downloader
+site_description: Offline Windows desktop application for sequential YouTube playlist downloads, embedded subtitles, single-pass FFmpeg merging, Smart Recovery, and ultra-low battery usage.
+site_url: https://shreevv.github.io/Youtube-Playlist-Downloader/
+repo_url: https://github.com/shreevv/Youtube-Playlist-Downloader
+repo_name: shreevv/Youtube-Playlist-Downloader
+edit_uri: edit/main/docs/
+
+theme:
+  name: material
+  palette:
+    scheme: slate
+    primary: black
+    accent: red
+  font:
+    text: Inter
+    code: JetBrains Mono
+  features:
+    - navigation.tabs
+    - navigation.sections
+    - navigation.top
+    - content.code.copy
+    - search.suggest
+    - search.highlight
+
+markdown_extensions:
+  - admonition
+  - tables
+  - attr_list
+  - toc:
+      permalink: true
+  - pymdownx.details
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.inlinehilite
+  - pymdownx.tabbed:
+      alternate_style: true
+
+nav:
+  - Home: index.md
+  - Installation: installation.md
+  - Configuration: configuration.md
+  - Architecture: architecture.md
+  - FAQ & Troubleshooting: faq.md
+  - Roadmap: roadmap.md
+  - Changelog: changelog.md

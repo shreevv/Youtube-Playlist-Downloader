@@ -1,10 +1,10 @@
 # PROGRESS.md
 
-**Last Updated:** 2026-12-29 21:53 +05:30  
-**Current Phase:** v1.1.0 — Task Manager Processes & Startup Apps Visibility Fix  
-**Current Task:** Committing and pushing Task Manager visibility fixes on `clean-main:main`  
-**Task Start Time:** 2026-12-29 21:48 +05:30  
-**Task Deadline:** 2026-12-29 22:00 +05:30
+**Last Updated:** 2026-12-29 22:08 +05:30  
+**Current Phase:** Open-Source Repository Polish (Docs, CI, CodeQL, Dependabot, SBOM, Demo GIF)  
+**Current Task:** Verifying Ruff zero errors, pytest pass, MkDocs strict build, and pushing to GitHub  
+**Task Start Time:** 2026-12-29 22:04 +05:30  
+**Task Deadline:** 2026-12-29 22:20 +05:30
 
 ## Completed Work
 - [x] **Phase 1:** Full audit, `PROJECT_AUDIT.md`, `IMPLEMENTATION_PLAN.md`, `PROGRESS.md`.
@@ -33,9 +33,17 @@
   - Updated `run.bat` to launch `dist\YouTubeDownloader.exe --data-dir data` when built (preserving existing `data\downloader.db` with 9 playlists / 295 completed items), with trailing-backslash quote stripping and `.venv` fallback.
   - Updated `app/ui/views.py`, `README.md`, `CHANGELOG.md`, and expanded `tests/test_power_startup.py` (**26 / 26** passed in `5.95s`).
   - Rebuilt `dist\YouTubeDownloader.exe` (`96.8 MB`) with embedded `VERSIONINFO` and verified live GUI (`Description/Product/MainWindowTitle = YouTube Playlist Downloader`, `221.1 MB` RAM, clean close `0` leftover), persistent `HKCU\...\Run` key, and `--background` auto-exit (`code=0`, `4.38s`, `0` running).
+  - Pushed Task Manager fixes (`a290b28`, `2573c63`) to `origin/main`.
+- [x] **Professional Open-Source Repository Upgrade:**
+  - Added `.editorconfig`, `.gitattributes`, `.pre-commit-config.yaml`, `pyproject.toml`, `CITATION.cff`, `CODE_OF_CONDUCT.md`, `SUPPORT.md`, `MAINTAINERS.md`, `THIRD_PARTY_NOTICES.md`, and `.github/dependabot.yml`.
+  - Replaced legacy `.md` issue templates with YAML Issue Forms (`bug_report.yml`, `feature_request.yml`, `config.yml`).
+  - Added `.github/workflows/ci.yml` (`ruff`, `pytest --cov`, SPDX 2.3 SBOM, `mkdocs build --strict`), `codeql.yml`, `docs.yml` (GitHub Pages), and upgraded `release.yml` (Portable ZIP, `SHA256SUMS.txt`, SPDX SBOM).
+  - Added `packaging/generate_sbom.py` (SPDX 2.3, 53 packages), `packaging/generate_demo_gif.py` (`assets/demos/workflow_demo.gif`, 7 real frames, `388.2 KB`), and `packaging/benchmark.py` (local offline measurements).
+  - Created `mkdocs.yml` + full `docs/` site (`index`, `installation`, `configuration`, `architecture`, `faq`, `roadmap`, `changelog`) verified with `mkdocs build --strict` (`0.72 s`).
+  - Rebuilt `README.md` as a product landing page with real GitHub/CI/CodeQL/release/coverage badges, live demo GIF, screenshot gallery, benchmarks, Mermaid architecture diagram, governance, SBOM & citation.
 
 ## Pending Work
-- [ ] Commit Task Manager visibility fixes on `clean-main` and push `origin clean-main:main`.
+- [ ] Run final Ruff + pytest verification, commit on `clean-main`, push `origin clean-main:main`, and verify live GitHub Actions workflows & repository security settings via `gh`.
 
 ## Errors / Blockers Encountered
 - `@google/stitch` CLI not installed → used connected `StitchMCP` directly.
