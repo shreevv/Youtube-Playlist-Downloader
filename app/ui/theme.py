@@ -1,4 +1,4 @@
-"""Obsidian Precision theme derived directly from Google Stitch DESIGN.md."""
+"""Obsidian Precision theme tokens (documented in docs/architecture.md)."""
 
 from __future__ import annotations
 

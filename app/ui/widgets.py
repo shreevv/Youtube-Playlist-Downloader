@@ -1,4 +1,4 @@
-"""Reusable Obsidian Precision widgets derived from Google Stitch DESIGN.md."""
+"""Reusable Obsidian Precision widgets (documented in docs/architecture.md)."""
 
 from __future__ import annotations
 
