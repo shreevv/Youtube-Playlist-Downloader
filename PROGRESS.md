@@ -1,10 +1,10 @@
 # PROGRESS.md
 
-**Last Updated:** 2026-12-27 20:22 +05:30  
-**Current Phase:** Phase 8/9 — EXE build, Git cleanup & release preparation  
-**Current Task:** Rebuild standalone `YouTubeDownloader.exe` with Obsidian Precision UI + custom icon (`task-414`) and untrack ignored files from Git index  
-**Task Start Time:** 2026-12-27 20:21 +05:30  
-**Task Deadline:** 2026-12-27 20:31 +05:30 (10 min cap)
+**Last Updated:** 2026-12-29 08:57 +05:30  
+**Current Phase:** v1.1.0 — Battery Efficiency & Silent Auto-Resume on Windows Startup  
+**Current Task:** Finalizing clean commits and pushing `clean-main:main` to GitHub  
+**Task Start Time:** 2026-12-29 08:56 +05:30  
+**Task Deadline:** 2026-12-29 09:05 +05:30
 
 ## Completed Work
 - [x] **Phase 1:** Full audit, `PROJECT_AUDIT.md`, `IMPLEMENTATION_PLAN.md`, `PROGRESS.md`.
@@ -14,21 +14,25 @@
 - [x] **Phase 6 (QA):** Expanded pytest suite to **20 / 20 passing** (`3.94s`), including playlist analysis/selection/ordering, duplicate prevention, legacy SQLite migration, 60-video playlist, real FFmpeg single-pass muxing & embedded subtitles.
 - [x] **Phase 7 (Branding & Screenshots):** Generated `assets/app_icon.{svg,png,ico}`, `assets/banner.png`, `assets/social_preview.png`, and captured all 7 genuine running app screenshots in `docs/screenshots/`.
 - [x] **Phase 8 (Docs & Templates):** Rewrote `README.md` with banner, screenshots, Mermaid diagram, install/usage/troubleshooting; updated `.gitignore`; added `LICENSE`, `CONTRIBUTING.md`, `CHANGELOG.md`, `SECURITY.md`, issue/PR templates, `packaging/installer.iss`, and `.github/workflows/release.yml`.
+- [x] **Phase 9 (Build & Packaging):** Built and smoke-tested `dist/YouTubeDownloader.exe` (`96.8 MB`, `EXE_ALIVE=True`, `DB_EXISTS=True`, custom `app_icon.ico`, bundled FFmpeg + `yt-dlp-ejs`). Prepared `packaging/installer.iss` and `.github/workflows/release.yml` for GitHub Actions Windows EXE + Inno Setup installer + Release on `v*` tags.
+- [x] **Phase 10 (Initial Clean Publish):** Clean branch `clean-main` (`2bab093`) and tag `v1.0.0` pushed to `https://github.com/shreevv/Youtube-Playlist-Downloader.git` (legacy local `main` at `d33b7a7` kept untouched locally and never pushed).
+- [x] **Battery Efficiency & Silent Windows Auto-Resume (`v1.1.0`):**
+  - Added `app/power_startup.py` (`BELOW_NORMAL_PRIORITY_CLASS`, `GetSystemPowerStatus` battery detection, per-user `HKCU\...\Run` auto-registration only while unfinished downloads exist, `SingleInstanceGuard` local IPC).
+  - Updated `app/queue_manager.py`: replaced 1s polling timer with adaptive single-shot sleep timer (0 idle wakeups; exact sleep across cooldowns when hidden), throttled SQLite progress writes (`10s` AC / `15s` battery, immediate at `>=99%`), suppressed hidden UI signals, disabled auto-update timer in `--background` mode, and auto-resumed paused/interrupted/retryable failed items on boot while keeping `skipped` items skipped.
+  - Updated `app/main.py`: added `--background` silent launch flag, lazy `MainWindow` creation on IPC `SHOW`, immediate clean exit when no resumable work remains (removing Run key), and automatic exit on `background_idle`.
+  - Updated `app/models.py`, `app/ui/main_window.py`, `app/ui/views.py` (`Power && Updates` tab), `README.md`, and `CHANGELOG.md`.
+  - Added `tests/test_power_startup.py`; full test suite passed (**24 / 24** in `5.07s`).
+  - Rebuilt `dist/YouTubeDownloader.exe` (`96.81 MB`) and smoke-tested: normal offscreen launch alive after 6s; `--background` launch with empty DB exited cleanly (`code=0`, `4.86s`) with `HKCU\...\Run` unregistered.
+  - Secret scan clean and concurrency regression check clean (strict 1-video, 1-request-at-a-time preserved).
 
 ## Pending Work
-- [ ] Phase 2: Generate 3 Stitch design directions, select strongest, generate full desktop screens, save `DESIGN.md`
-- [ ] Phase 3: Playlist metadata preview, thumbnail URLs, selective video queueing, safe single-stream thumbnail cache
-- [ ] Phase 4: Implement full Stitch-guided PySide6 multi-view desktop application
-- [ ] Phase 5: UX, responsiveness, skeleton/empty/error/completion polish
-- [ ] Phase 6: Automated QA (17 checklist items covered where offline-testable) + real app screenshots
-- [ ] Phase 7: App icon (`.ico`/`.png`), README banner, social preview, `docs/screenshots/`
-- [ ] Phase 8: `.gitignore` cleanup, `git rm --cached` for binaries/venv/data, open-source docs & templates
-- [ ] Phase 9: Inno Setup script (`packaging/installer.iss`), PyInstaller EXE with icon, `.github/workflows/release.yml`
-- [ ] Phase 10: Final verification, secret scan, push to GitHub, tag `v1.0.0`, verify CI/release status
+- [ ] Commit `v1.1.0` changes on `clean-main` and push `origin clean-main:main`.
 
 ## Errors / Blockers Encountered
-- `@google/stitch` CLI is not installed (`CLI_NOT_FOUND`). **Recovery:** Using connected `StitchMCP` tools directly (supports `project_create`, `conversation_send_message`, `canvas_list`, `file_get`, `file_save`, `project_preview`).
-- `gh` CLI and `ISCC.exe`/`makensis.exe` not installed locally. **Recovery:** Will configure `.github/workflows/release.yml` to build Windows EXE + Inno Setup installer on GitHub Actions `windows-latest` runner; will push via Git Credential Manager and report honestly what GitHub confirms.
+- `@google/stitch` CLI not installed → used connected `StitchMCP` directly.
+- `gh` CLI and `ISCC.exe` (Inno Setup) not installed locally → configured `.github/workflows/release.yml` to build installers and publish releases on `v*` tags.
+- `tests/test_power_startup.py::test_single_instance_guard_wakes_running_instance` initially failed under synchronous `processEvents()` after `test_gui.py` → fixed `_active_conns` retention + `waitForDisconnected(400)` in `SingleInstanceGuard` and `QEventLoop` in test (all 24/24 passing).
+- Legacy local branch `main` (`d33b7a7`) retains unpushed 497.3 MB `.venv`/`dist`/`data` blobs → never pushed; all pushes go via `clean-main:main`.
 
 ## Next Action
-Send Stitch design brief (`waitForCompletion: false`) to explore 3 distinct desktop design directions at `1280x800` inside the newly created project.
+Stage explicit changed/new files, commit on `clean-main` with apt commit messages, push `origin clean-main:main`, and verify remote `refs/heads/main`.

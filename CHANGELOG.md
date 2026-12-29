@@ -2,6 +2,15 @@
 
 All notable changes to **YouTube Playlist Downloader** are documented in this file.
 
+## [1.1.0] - 2026-12-29
+
+### Added
+- **Ultra-battery-efficient event-driven scheduler:** Replaced the perpetual 1-second polling timer with single-shot deadline wakeups (`0` wakeups when idle/paused; 1 exact wakeup across entire cooldowns in background mode).
+- **UI visibility gating & write throttling:** Pauses progress redraw signals while hidden/minimized or running headless; throttles SQLite progress commits to every `10s` (`15s` on battery power) and lowers Windows process priority (`BELOW_NORMAL_PRIORITY_CLASS`) on battery / in background mode.
+- **Silent Windows startup auto-resume (`--background`):** Dynamically registers per-user `HKCU\...\Run` **only** when unfinished, paused, or retryable failed downloads remain (removes it automatically when idle/complete). On restart, waits `15s` for Wi-Fi, automatically executes Resume with zero visible window/popups, exits immediately if no work remains or if blocked by non-recoverable errors (bot check / FFmpeg / low disk).
+- **Single-instance IPC (`QLocalServer`):** Prevents duplicate background processes; launching the app normally while a silent download runs brings up the existing instance's GUI cleanly.
+- **Settings → Power & Updates:** Added controls for silent startup auto-resume, network settle delay, battery saver mode, and SQLite progress save interval.
+
 ## [1.0.0] - 2026-12-27
 
 ### Added
