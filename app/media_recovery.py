@@ -10,16 +10,16 @@ Uses bundled or system ffmpeg directly (no ffprobe dependency) so long videos:
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
 import logging
 import os
-from pathlib import Path
 import re
 import shutil
 import subprocess
 import threading
 import time
-from typing import Callable, Optional
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from pathlib import Path
 
 logger = logging.getLogger("yt_downloader.media")
 
@@ -231,7 +231,7 @@ def probe_media(ffmpeg_path: str, file_path: Path | str, timeout_s: float = 20.0
     return probe
 
 
-def _classify_stream_role(file_path: Path, ffmpeg_path: Optional[str]) -> str:
+def _classify_stream_role(file_path: Path, ffmpeg_path: str | None) -> str:
     """Return 'video', 'audio', 'both', or 'unknown' for a candidate stream file."""
     if ffmpeg_path:
         pr = probe_media(ffmpeg_path, file_path)
@@ -250,7 +250,7 @@ def _classify_stream_role(file_path: Path, ffmpeg_path: Optional[str]) -> str:
     return "unknown"
 
 
-def _matches_filter(stem: str, stem_filter: Optional[str], video_id_filter: Optional[str]) -> bool:
+def _matches_filter(stem: str, stem_filter: str | None, video_id_filter: str | None) -> bool:
     if stem_filter and stem.lower() != stem_filter.lower():
         if not stem.lower().startswith(stem_filter.lower()):
             return False
@@ -263,9 +263,9 @@ def _matches_filter(stem: str, stem_filter: Optional[str], video_id_filter: Opti
 def discover_unmerged_groups(
     directory: Path | str,
     *,
-    stem_filter: Optional[str] = None,
-    video_id_filter: Optional[str] = None,
-    ffmpeg_path: Optional[str] = None,
+    stem_filter: str | None = None,
+    video_id_filter: str | None = None,
+    ffmpeg_path: str | None = None,
     recursive: bool = False,
 ) -> list[UnmergedGroup]:
     """Scan a folder for leftover yt-dlp intermediate .fXXX stream sets and .part files."""
@@ -341,7 +341,7 @@ def discover_unmerged_groups(
 
 def _atomic_replace_windows(src: Path, dst: Path, retries: int = 6) -> None:
     """Replace dst with src safely, retrying transient Windows file locks (e.g. AV scan)."""
-    last_exc: Optional[OSError] = None
+    last_exc: OSError | None = None
     for attempt in range(retries):
         try:
             os.replace(str(src), str(dst))
@@ -369,7 +369,7 @@ def _build_ffmpeg_mux_cmd(
     *,
     ffmpeg_path: str,
     video_path: Path,
-    audio_path: Optional[Path],
+    audio_path: Path | None,
     subtitles: list[SubtitleTrack],
     output_path: Path,
     container: str,
@@ -388,7 +388,7 @@ def _build_ffmpeg_mux_cmd(
         "-i", str(video_path),
     ]
     next_idx = 1
-    audio_idx: Optional[int] = None
+    audio_idx: int | None = None
     if audio_path is not None:
         cmd.extend(["-i", str(audio_path)])
         audio_idx = next_idx
@@ -410,7 +410,7 @@ def _build_ffmpeg_mux_cmd(
     else:
         cmd.extend(["-map", "0:a?"])
 
-    for s_out_idx, (in_idx, _) in enumerate(sub_indices):
+    for _s_out_idx, (in_idx, _) in enumerate(sub_indices):
         cmd.extend(["-map", f"{in_idx}:0"])
 
     cmd.extend(["-c:v", "copy", "-c:a", "copy"])
@@ -457,8 +457,8 @@ def _run_ffmpeg_with_progress(
     expected_duration_s: float,
     stage_label: str,
     timeout_s: float,
-    cancel_event: Optional[threading.Event] = None,
-    on_progress: Optional[Callable[[float, str, float, float], None]] = None,
+    cancel_event: threading.Event | None = None,
+    on_progress: Callable[[float, str, float, float], None] | None = None,
 ) -> tuple[bool, bool, str]:
     """Run FFmpeg and stream progress. Returns (ok, cancelled, error_tail)."""
     stderr_lines: list[str] = []
@@ -538,20 +538,20 @@ def merge_streams_with_ffmpeg(
     *,
     ffmpeg_path: str,
     video_path: Path,
-    audio_path: Optional[Path],
+    audio_path: Path | None,
     output_stem_path: Path,
     target_container: str = "mp4",
-    subtitles: Optional[list[SubtitleTrack]] = None,
+    subtitles: list[SubtitleTrack] | None = None,
     title_metadata: str = "",
     fallback_to_mkv: bool = True,
     faststart_max_mb: int = 500,
     min_timeout_minutes: int = 30,
     keep_source_files: bool = False,
     keep_subtitle_files: bool = False,
-    extra_cleanup_files: Optional[list[Path]] = None,
-    cancel_event: Optional[threading.Event] = None,
-    on_progress: Optional[Callable[[float, str, float, float], None]] = None,
-    on_log: Optional[Callable[[str, str], None]] = None,
+    extra_cleanup_files: list[Path] | None = None,
+    cancel_event: threading.Event | None = None,
+    on_progress: Callable[[float, str, float, float], None] | None = None,
+    on_log: Callable[[str, str], None] | None = None,
 ) -> MergeResult:
     """Atomically merge video + optional audio + subtitles in a single FFmpeg pass."""
     target_ext = (target_container or "mp4").lower().lstrip(".")
@@ -728,9 +728,9 @@ def repair_unmerged_group(
     faststart_max_mb: int = 500,
     min_timeout_minutes: int = 30,
     keep_subtitle_files: bool = False,
-    cancel_event: Optional[threading.Event] = None,
-    on_progress: Optional[Callable[[float, str, float, float], None]] = None,
-    on_log: Optional[Callable[[str, str], None]] = None,
+    cancel_event: threading.Event | None = None,
+    on_progress: Callable[[float, str, float, float], None] | None = None,
+    on_log: Callable[[str, str], None] | None = None,
 ) -> MergeResult:
     """Repair a discovered UnmergedGroup on disk without re-downloading."""
     if group.partial_files:

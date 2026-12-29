@@ -2,11 +2,10 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 import random
 import re
 import time
-from typing import Optional
+from dataclasses import dataclass
 
 from app.models import ErrorCategory, RecoveryState
 
@@ -191,7 +190,7 @@ def classify_error(raw_message: str) -> ClassifiedError:
 class BackoffPolicy:
     """Computes jittered inter-video delays and exponential retry intervals."""
 
-    def __init__(self, rng: Optional[random.Random] = None) -> None:
+    def __init__(self, rng: random.Random | None = None) -> None:
         self._rng = rng or random.Random()
 
     def inter_video_delay(self, min_seconds: int, max_seconds: int) -> float:
@@ -244,16 +243,16 @@ class ThrottleDetector:
         self.speed_threshold_bps = max(1024, int(speed_threshold_bps))
         self.sustained_seconds = max(3.0, float(sustained_seconds))
         self.warmup_seconds = max(0.0, float(warmup_seconds))
-        self._started_at: Optional[float] = None
-        self._low_since: Optional[float] = None
+        self._started_at: float | None = None
+        self._low_since: float | None = None
         self._triggered = False
 
-    def reset(self, now: Optional[float] = None) -> None:
+    def reset(self, now: float | None = None) -> None:
         self._started_at = now if now is not None else time.monotonic()
         self._low_since = None
         self._triggered = False
 
-    def observe(self, speed_bps: Optional[float], now: Optional[float] = None) -> bool:
+    def observe(self, speed_bps: float | None, now: float | None = None) -> bool:
         """Record a speed sample; returns True once when throttling is detected."""
         if self._triggered:
             return False
@@ -279,16 +278,16 @@ class ThrottleDetector:
 def build_recovery_state(
     *,
     classified: ClassifiedError,
-    pause_until: Optional[float],
+    pause_until: float | None,
     auto_resume_enabled: bool,
     attempt: int,
     max_attempts: int,
     stats: dict[str, int],
-    now_epoch: Optional[float] = None,
+    now_epoch: float | None = None,
 ) -> RecoveryState:
     """Create a snapshot of Smart Recovery status for the desktop GUI."""
     now = now_epoch if now_epoch is not None else time.time()
-    remaining_s = max(0, int(round((pause_until - now)))) if pause_until else 0
+    remaining_s = max(0, int(round(pause_until - now))) if pause_until else 0
     return RecoveryState(
         active=True,
         category=classified.category.value,
@@ -306,7 +305,7 @@ def build_recovery_state(
     )
 
 
-def format_duration(seconds: Optional[float]) -> str:
+def format_duration(seconds: float | None) -> str:
     """Format seconds as H:MM:SS or M:SS."""
     if seconds is None or seconds < 0:
         return "--:--"
@@ -318,7 +317,7 @@ def format_duration(seconds: Optional[float]) -> str:
     return f"{minutes:02d}:{secs:02d}"
 
 
-def format_speed(bps: Optional[float]) -> str:
+def format_speed(bps: float | None) -> str:
     """Format transfer rate in KB/s or MB/s."""
     if not bps or bps <= 0:
         return ""

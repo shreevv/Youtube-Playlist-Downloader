@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import os
-from pathlib import Path
 import struct
+from pathlib import Path
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
@@ -18,7 +18,6 @@ from PySide6.QtGui import (
     QPainter,
     QPainterPath,
     QPen,
-    QPixmap,
 )
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import QApplication
@@ -198,7 +197,7 @@ def generate_banner(width: int, height: int, out_path: Path, is_social: bool = F
 
 
 def main() -> None:
-    app = QApplication.instance() or QApplication([])
+    _ = QApplication.instance() or QApplication([])
     ASSETS.mkdir(parents=True, exist_ok=True)
     _load_fonts()
     generate_icons()

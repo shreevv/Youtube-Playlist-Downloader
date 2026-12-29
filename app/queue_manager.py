@@ -3,10 +3,9 @@
 from __future__ import annotations
 
 import logging
-from pathlib import Path
 import threading
 import time
-from typing import Optional
+from pathlib import Path
 
 from PySide6.QtCore import QObject, QThread, QTimer, Signal
 
@@ -21,13 +20,13 @@ from app.models import (
     QueueItem,
     RecoveryState,
 )
+from app.power_startup import is_on_battery, sync_startup_registration
 from app.traffic import (
     BackoffPolicy,
     build_recovery_state,
     classify_error,
     format_duration,
 )
-from app.power_startup import is_on_battery, sync_startup_registration
 
 logger = logging.getLogger("yt_downloader.queue")
 
@@ -44,7 +43,7 @@ class _ExtractWorker(QThread):
         quality: str,
         single_video_only: bool = False,
         is_update: bool = False,
-        playlist_id: Optional[int] = None,
+        playlist_id: int | None = None,
         preview_only: bool = False,
     ) -> None:
         super().__init__()
@@ -128,11 +127,11 @@ class QueueManager(QObject):
     def __init__(
         self,
         db: Database,
-        engine: Optional[DownloadEngine] = None,
-        backoff: Optional[BackoffPolicy] = None,
+        engine: DownloadEngine | None = None,
+        backoff: BackoffPolicy | None = None,
         auto_resume_on_boot: bool = False,
         manage_startup: bool = False,
-        parent: Optional[QObject] = None,
+        parent: QObject | None = None,
     ) -> None:
         super().__init__(parent)
         self.db = db
@@ -163,13 +162,13 @@ class QueueManager(QObject):
 
         self._user_paused = False
         self._shutdown = False
-        self._active_worker: Optional[_DownloadWorker] = None
-        self._active_item: Optional[QueueItem] = None
+        self._active_worker: _DownloadWorker | None = None
+        self._active_item: QueueItem | None = None
         self._extract_workers: list[_ExtractWorker] = []
         self._adaptive_items: set[int] = set()
 
-        self._next_start_at: Optional[float] = None
-        self._recovery_pause_until: Optional[float] = None
+        self._next_start_at: float | None = None
+        self._recovery_pause_until: float | None = None
         self._recovery_state = RecoveryState(active=False)
         self._consecutive_429 = 0
         self._last_progress_persist: dict[int, float] = {}
@@ -236,7 +235,7 @@ class QueueManager(QObject):
         self._emit_log("info", "Auto-resuming unfinished queue silently in background.")
         self.resume()
 
-    def _sync_startup_entry(self, stats: Optional[dict[str, int]] = None) -> None:
+    def _sync_startup_entry(self, stats: dict[str, int] | None = None) -> None:
         if not self._manage_startup:
             return
         sync_startup_registration(self.settings, stats if stats is not None else self.db.get_queue_stats())
@@ -250,18 +249,18 @@ class QueueManager(QObject):
         self._emit_log("info", "Settings saved.")
         self.notification.emit("info", "Settings saved.")
 
-    def analyze_url(self, url: str, quality: Optional[str] = None, single_video_only: bool = False) -> None:
+    def analyze_url(self, url: str, quality: str | None = None, single_video_only: bool = False) -> None:
         """Inspect URL metadata & populate Playlist Analysis screen without starting download."""
         self._start_extraction(url, quality=quality, single_video_only=single_video_only, preview_only=True)
 
-    def add_url(self, url: str, quality: Optional[str] = None, single_video_only: bool = False) -> None:
+    def add_url(self, url: str, quality: str | None = None, single_video_only: bool = False) -> None:
         """Extract URL and immediately enqueue all videos sequentially."""
         self._start_extraction(url, quality=quality, single_video_only=single_video_only, preview_only=False)
 
     def _start_extraction(
         self,
         url: str,
-        quality: Optional[str] = None,
+        quality: str | None = None,
         single_video_only: bool = False,
         preview_only: bool = False,
     ) -> None:
@@ -293,8 +292,8 @@ class QueueManager(QObject):
     def enqueue_selected(
         self,
         extracted: ExtractedPlaylist,
-        selected_indices: Optional[list[int]] = None,
-        quality: Optional[str] = None,
+        selected_indices: list[int] | None = None,
+        quality: str | None = None,
         start_immediately: bool = True,
     ) -> tuple[int, int]:
         """Queue selected entries from an analyzed playlist preserving exact original order."""
@@ -393,7 +392,7 @@ class QueueManager(QObject):
         self._emit_status("Resuming", "Checking next unfinished video...")
         self._tick()
 
-    def retry_failed(self, item_ids: Optional[list[int]] = None, include_skipped: bool = False) -> int:
+    def retry_failed(self, item_ids: list[int] | None = None, include_skipped: bool = False) -> int:
         count = self.db.requeue_failed_items(item_ids=item_ids, include_skipped=include_skipped)
         if count > 0:
             self._emit_log("info", f"Re-queued {count} failed item(s) for retry.")
@@ -425,7 +424,7 @@ class QueueManager(QObject):
             self._sync_startup_entry()
         return removed
 
-    def check_playlist_updates(self, playlist_ids: Optional[list[int]] = None) -> None:
+    def check_playlist_updates(self, playlist_ids: list[int] | None = None) -> None:
         if self._checking_updates:
             return
         if playlist_ids is not None:
@@ -915,7 +914,7 @@ class QueueManager(QObject):
         self._tick()
 
     def _schedule_inter_video_delay(
-        self, min_override: Optional[int] = None, max_override: Optional[int] = None
+        self, min_override: int | None = None, max_override: int | None = None
     ) -> None:
         if self._user_paused:
             return
@@ -944,7 +943,7 @@ class QueueManager(QObject):
         self,
         extracted: ExtractedPlaylist,
         is_update: bool,
-        playlist_id: Optional[int],
+        playlist_id: int | None,
         preview_only: bool = False,
     ) -> None:
         self.extraction_busy.emit(False, "")

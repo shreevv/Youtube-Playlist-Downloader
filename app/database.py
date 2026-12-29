@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-from dataclasses import asdict
 import json
 import logging
-from pathlib import Path
 import sqlite3
 import threading
-from typing import Iterable, Optional
+from collections.abc import Iterable
+from dataclasses import asdict
+from pathlib import Path
 
 from app.config import get_default_archive_path, get_default_download_dir
 from app.models import (
@@ -282,7 +282,7 @@ class Database:
         output_dir: str = "",
         thumbnail_url: str = "",
         video_count: int = 0,
-        auto_update: Optional[bool] = None,
+        auto_update: bool | None = None,
     ) -> PlaylistRecord:
         now = utc_now_iso()
         with self._lock:
@@ -324,7 +324,7 @@ class Database:
             ).fetchone()
             return _row_to_playlist(row)
 
-    def get_playlist(self, playlist_id: int) -> Optional[PlaylistRecord]:
+    def get_playlist(self, playlist_id: int) -> PlaylistRecord | None:
         with self._lock:
             row = self._conn.execute(
                 "SELECT * FROM playlists WHERE id = ?", (playlist_id,)
@@ -378,7 +378,7 @@ class Database:
     def add_queue_items(
         self,
         items: Iterable[QueueItem],
-        skip_archived_ids: Optional[set[str]] = None,
+        skip_archived_ids: set[str] | None = None,
         allow_requeue_completed: bool = False,
     ) -> tuple[int, int]:
         """Insert items sequentially while preserving playlist ordering.
@@ -477,7 +477,7 @@ class Database:
 
         return added, skipped
 
-    def list_queue_items(self, statuses: Optional[Iterable[str]] = None) -> list[QueueItem]:
+    def list_queue_items(self, statuses: Iterable[str] | None = None) -> list[QueueItem]:
         with self._lock:
             if statuses:
                 status_list = list(statuses)
@@ -494,14 +494,14 @@ class Database:
                 ).fetchall()
             return [_row_to_queue_item(r) for r in rows]
 
-    def get_queue_item(self, item_id: int) -> Optional[QueueItem]:
+    def get_queue_item(self, item_id: int) -> QueueItem | None:
         with self._lock:
             row = self._conn.execute(
                 "SELECT * FROM queue_items WHERE id = ?", (item_id,)
             ).fetchone()
             return _row_to_queue_item(row) if row else None
 
-    def get_next_pending_item(self, now_epoch: Optional[float] = None) -> Optional[QueueItem]:
+    def get_next_pending_item(self, now_epoch: float | None = None) -> QueueItem | None:
         """Return the next sequential item ready to download."""
         with self._lock:
             if now_epoch is None:
@@ -534,7 +534,7 @@ class Database:
                 ).fetchone()
             return _row_to_queue_item(row) if row else None
 
-    def get_soonest_retry_at(self) -> Optional[float]:
+    def get_soonest_retry_at(self) -> float | None:
         with self._lock:
             row = self._conn.execute(
                 "SELECT MIN(next_retry_at) AS t FROM queue_items WHERE status = 'retrying' AND next_retry_at IS NOT NULL"
@@ -546,7 +546,7 @@ class Database:
         item_id: int,
         progress_percent: float,
         speed_bps: float = 0.0,
-        eta_seconds: Optional[int] = None,
+        eta_seconds: int | None = None,
         downloaded_bytes: int = 0,
         total_bytes: int = 0,
         file_path: str = "",
@@ -597,8 +597,8 @@ class Database:
         status: ItemStatus,
         error_category: ErrorCategory = ErrorCategory.NONE,
         error_message: str = "",
-        next_retry_at: Optional[float] = None,
-        retry_count: Optional[int] = None,
+        next_retry_at: float | None = None,
+        retry_count: int | None = None,
     ) -> None:
         now = utc_now_iso()
         with self._lock:
@@ -792,7 +792,7 @@ class Database:
 
     def requeue_failed_items(
         self,
-        item_ids: Optional[list[int]] = None,
+        item_ids: list[int] | None = None,
         include_skipped: bool = False,
     ) -> int:
         now = utc_now_iso()

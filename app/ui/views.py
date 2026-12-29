@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 import csv
-from pathlib import Path
 import threading
-from typing import Callable, Optional
+from collections.abc import Callable
+from pathlib import Path
 
 from PySide6.QtCore import Qt, QThread, QUrl, Signal
 from PySide6.QtGui import QDesktopServices
@@ -15,7 +15,6 @@ from PySide6.QtWidgets import (
     QComboBox,
     QFileDialog,
     QFormLayout,
-    QFrame,
     QHBoxLayout,
     QHeaderView,
     QLabel,
@@ -25,9 +24,9 @@ from PySide6.QtWidgets import (
     QPushButton,
     QScrollArea,
     QSpinBox,
-    QTabWidget,
     QTableWidget,
     QTableWidgetItem,
+    QTabWidget,
     QVBoxLayout,
     QWidget,
 )
@@ -766,7 +765,7 @@ class PlaylistsView(QWidget):
             checked = pl.last_checked_at.replace("T", " ")[:19] if pl.last_checked_at else "Never"
             self.table.setItem(r, 5, QTableWidgetItem(checked))
 
-    def _toggle_auto(self, playlist_id: Optional[int], enabled: bool) -> None:
+    def _toggle_auto(self, playlist_id: int | None, enabled: bool) -> None:
         if playlist_id is not None:
             self.db.set_playlist_auto_update(playlist_id, enabled)
 
@@ -795,7 +794,7 @@ class PlaylistsView(QWidget):
 class _RepairScanWorker(QThread):
     finished_scan = Signal(list)
 
-    def __init__(self, folder: Path, ffmpeg_path: Optional[str]) -> None:
+    def __init__(self, folder: Path, ffmpeg_path: str | None) -> None:
         super().__init__()
         self._folder = folder
         self._ffmpeg_path = ffmpeg_path
@@ -872,8 +871,8 @@ class RepairAndTrafficView(QWidget):
         self.db = db
         self.settings = settings
         self._groups: list[UnmergedGroup] = []
-        self._scan_worker: Optional[_RepairScanWorker] = None
-        self._merge_worker: Optional[_RepairMergeWorker] = None
+        self._scan_worker: _RepairScanWorker | None = None
+        self._merge_worker: _RepairMergeWorker | None = None
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)

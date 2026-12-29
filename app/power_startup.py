@@ -9,9 +9,8 @@ import ctypes
 import hashlib
 import logging
 import os
-from pathlib import Path
 import sys
-from typing import Optional
+from pathlib import Path
 
 from PySide6.QtCore import QObject, Signal
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
@@ -52,7 +51,7 @@ def set_background_process_priority() -> bool:
         return False
 
 
-def is_on_battery() -> Optional[bool]:
+def is_on_battery() -> bool | None:
     """Return True if running on battery, False if plugged in, None if unknown."""
     if os.name != "nt":
         return None
@@ -78,7 +77,7 @@ def is_on_battery() -> Optional[bool]:
     return None
 
 
-def get_startup_command(data_dir_override: Optional[Path] = None) -> str:
+def get_startup_command(data_dir_override: Path | None = None) -> str:
     """Return the exact Windows Run command launching this app silently with --background."""
     override = data_dir_override if data_dir_override is not None else get_data_dir_override()
 
@@ -107,7 +106,7 @@ def get_startup_command(data_dir_override: Optional[Path] = None) -> str:
     return cmd
 
 
-def get_registered_startup_command() -> Optional[str]:
+def get_registered_startup_command() -> str | None:
     if os.name != "nt":
         return None
     try:
@@ -164,7 +163,7 @@ def has_resumable_work(stats: dict[str, int]) -> bool:
 
 
 def sync_startup_registration(
-    settings: AppSettings, stats: Optional[dict[str, int]] = None
+    settings: AppSettings, stats: dict[str, int] | None = None
 ) -> bool:
     """Keep HKCU Run entry registered whenever auto-resume is enabled.
 
@@ -196,10 +195,10 @@ class SingleInstanceGuard(QObject):
 
     show_requested = Signal()
 
-    def __init__(self, server_name: Optional[str] = None, parent: Optional[QObject] = None) -> None:
+    def __init__(self, server_name: str | None = None, parent: QObject | None = None) -> None:
         super().__init__(parent)
         self._name = server_name or _ipc_server_name()
-        self._server: Optional[QLocalServer] = None
+        self._server: QLocalServer | None = None
         self._active_conns: list[QLocalSocket] = []
 
     def try_notify_existing(self, send_show: bool = True, timeout_ms: int = 500) -> bool:

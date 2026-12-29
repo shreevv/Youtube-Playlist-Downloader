@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import os
-from pathlib import Path
 import time
+from pathlib import Path
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
@@ -121,6 +121,7 @@ def test_silent_boot_auto_resume_and_exit_when_done_or_blocked(tmp_path: Path) -
 
 def test_single_instance_guard_wakes_running_instance() -> None:
     import threading
+
     from PySide6.QtCore import QEventLoop, QTimer
 
     _ensure_qapp()
@@ -189,9 +190,9 @@ def test_startup_entry_persists_when_enabled_for_task_manager(monkeypatch) -> No
 
 
 def test_parse_cli_args_data_dir_and_version_info(tmp_path: Path) -> None:
+    import app.power_startup as ps
     from app.config import get_data_dir, set_data_dir_override
     from app.main import parse_cli_args
-    import app.power_startup as ps
 
     bg, dd, qt = parse_cli_args(["--background", "--data-dir", str(tmp_path), "-platform", "offscreen"])
     assert bg is True

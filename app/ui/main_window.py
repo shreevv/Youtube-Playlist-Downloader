@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from datetime import datetime
 from pathlib import Path
-from typing import Optional
 
 from PySide6.QtCore import Qt, QUrl
 from PySide6.QtGui import QDesktopServices, QIcon, QKeySequence, QPixmap, QShortcut
@@ -78,7 +77,7 @@ _PAGE_META = {
 }
 
 
-def _find_icon_path() -> Optional[Path]:
+def _find_icon_path() -> Path | None:
     for base in (get_app_dir(), Path(__file__).resolve().parent.parent.parent):
         candidate = base / "assets" / "app_icon.ico"
         if candidate.is_file():
@@ -103,7 +102,7 @@ class MainWindow(QMainWindow):
         self._item_widgets: dict[int, QueueItemWidget] = {}
         self._dash_widgets: dict[int, QueueItemWidget] = {}
         self._selectable_rows: list[SelectableVideoRow] = []
-        self._current_analysis: Optional[ExtractedPlaylist] = None
+        self._current_analysis: ExtractedPlaylist | None = None
         self.thumb_loader = ThumbnailLoader(parent=self, enabled=load_thumbnails)
 
         self._build_ui()
@@ -995,7 +994,7 @@ class MainWindow(QMainWindow):
         item_id: int,
         percent: float,
         speed_bps: float,
-        eta_seconds: Optional[int],
+        eta_seconds: int | None,
         stage: str,
     ) -> None:
         for pool in (self._item_widgets, self._dash_widgets):

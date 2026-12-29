@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import Optional
-
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import (
@@ -509,7 +507,7 @@ class QueueItemWidget(QFrame):
         self,
         percent: float,
         speed_bps: float,
-        eta_seconds: Optional[int],
+        eta_seconds: int | None,
         stage: str = "",
     ) -> None:
         pct = int(round(max(0.0, min(100.0, percent))))

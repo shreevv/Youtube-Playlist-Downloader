@@ -6,15 +6,13 @@ LRU cache so large playlists stay responsive without bursting image requests.
 
 from __future__ import annotations
 
-from collections import OrderedDict, deque
 import hashlib
 import logging
+from collections import OrderedDict, deque
 from pathlib import Path
-import threading
-from typing import Optional
 from urllib.request import Request, urlopen
 
-from PySide6.QtCore import QObject, QThread, Qt, Signal
+from PySide6.QtCore import QObject, Qt, QThread, Signal
 from PySide6.QtGui import QColor, QPainter, QPainterPath, QPixmap
 
 from app.config import get_data_dir
@@ -119,18 +117,18 @@ class ThumbnailLoader(QObject):
 
     thumbnail_ready = Signal(str, QPixmap)
 
-    def __init__(self, parent: Optional[QObject] = None, enabled: bool = True) -> None:
+    def __init__(self, parent: QObject | None = None, enabled: bool = True) -> None:
         super().__init__(parent)
         self.enabled = enabled
         self._cache: OrderedDict[str, QPixmap] = OrderedDict()
         self._failed: set[str] = set()
         self._pending: deque[str] = deque()
         self._queued_set: set[str] = set()
-        self._active_worker: Optional[_FetchWorker] = None
+        self._active_worker: _FetchWorker | None = None
         self._cache_dir = get_data_dir() / "cache" / "thumbnails"
         self._shutdown = False
 
-    def get_cached(self, url: str) -> Optional[QPixmap]:
+    def get_cached(self, url: str) -> QPixmap | None:
         if not url:
             return None
         pm = self._cache.get(url)
@@ -138,7 +136,7 @@ class ThumbnailLoader(QObject):
             self._cache.move_to_end(url)
         return pm
 
-    def request(self, url: str) -> Optional[QPixmap]:
+    def request(self, url: str) -> QPixmap | None:
         """Return cached pixmap immediately, or enqueue a single sequential fetch."""
         cleaned = (url or "").strip()
         if not cleaned or not self.enabled or self._shutdown:

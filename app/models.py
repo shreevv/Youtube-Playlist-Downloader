@@ -3,14 +3,13 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from enum import Enum
-from typing import Optional
 
 
 def utc_now_iso() -> str:
     """Return current UTC timestamp in ISO-8601 format."""
-    return datetime.now(timezone.utc).replace(microsecond=0).isoformat()
+    return datetime.now(UTC).replace(microsecond=0).isoformat()
 
 
 class QualityPreset(str, Enum):
@@ -189,7 +188,7 @@ class AppSettings:
     battery_saver_mode: bool = True
     progress_save_interval_seconds: int = 10
 
-    def normalized(self) -> "AppSettings":
+    def normalized(self) -> AppSettings:
         """Clamp invalid numeric values into safe operating bounds."""
         self.delay_min_seconds = max(0, min(600, int(self.delay_min_seconds)))
         self.delay_max_seconds = max(self.delay_min_seconds, min(600, int(self.delay_max_seconds)))
@@ -228,7 +227,7 @@ class AppSettings:
 class PlaylistRecord:
     """Tracked playlist stored in SQLite."""
 
-    id: Optional[int]
+    id: int | None
     url: str
     title: str
     uploader: str = ""
@@ -247,28 +246,28 @@ class PlaylistRecord:
 class QueueItem:
     """Single downloadable video item inside the persistent sequential queue."""
 
-    id: Optional[int]
+    id: int | None
     video_id: str
     url: str
     title: str
-    playlist_id: Optional[int] = None
+    playlist_id: int | None = None
     playlist_title: str = ""
     uploader: str = ""
     playlist_index: int = 1
-    duration_seconds: Optional[int] = None
+    duration_seconds: int | None = None
     thumbnail_url: str = ""
     quality: str = QualityPreset.Q_1080P.value
     output_dir: str = ""
     status: str = ItemStatus.WAITING.value
     progress_percent: float = 0.0
     speed_bps: float = 0.0
-    eta_seconds: Optional[int] = None
+    eta_seconds: int | None = None
     downloaded_bytes: int = 0
     total_bytes: int = 0
     file_path: str = ""
     retry_count: int = 0
     max_retries: int = 4
-    next_retry_at: Optional[float] = None
+    next_retry_at: float | None = None
     error_category: str = ErrorCategory.NONE.value
     error_message: str = ""
     created_at: str = field(default_factory=utc_now_iso)
@@ -294,13 +293,13 @@ class QueueItem:
 class HistoryEntry:
     """Persistent download history row."""
 
-    id: Optional[int]
+    id: int | None
     video_id: str
     title: str
     url: str
     quality: str
     status: str
-    playlist_id: Optional[int] = None
+    playlist_id: int | None = None
     playlist_title: str = ""
     file_path: str = ""
     file_size_bytes: int = 0
@@ -313,7 +312,7 @@ class HistoryEntry:
 class TrafficEvent:
     """Structured event logged when traffic limits or retries occur."""
 
-    id: Optional[int]
+    id: int | None
     timestamp: str
     level: str
     category: str
@@ -332,7 +331,7 @@ class ExtractedPlaylist:
     uploader: str
     entries: list[QueueItem]
     thumbnail_url: str = ""
-    total_duration_seconds: Optional[int] = None
+    total_duration_seconds: int | None = None
 
 
 @dataclass
@@ -344,7 +343,7 @@ class RecoveryState:
     title: str = ""
     message: str = ""
     recommendation: str = ""
-    pause_until: Optional[float] = None
+    pause_until: float | None = None
     remaining_seconds: int = 0
     auto_resume_enabled: bool = True
     attempt: int = 0

@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
 import logging
-from pathlib import Path
 import re
 import shutil
 import threading
-from typing import Any, Callable, Optional
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
 from urllib.parse import parse_qs, urlparse
 
 from app.config import get_app_dir
@@ -63,7 +64,7 @@ class FFmpegInfo:
 class DownloadProgress:
     percent: float = 0.0
     speed_bps: float = 0.0
-    eta_seconds: Optional[int] = None
+    eta_seconds: int | None = None
     downloaded_bytes: int = 0
     total_bytes: int = 0
     status: str = "downloading"
@@ -89,7 +90,7 @@ class DownloadResult:
 class YtDlpLogCapture:
     """Collects warnings and errors emitted by yt-dlp for accurate classification."""
 
-    def __init__(self, on_message: Optional[Callable[[str, str], None]] = None) -> None:
+    def __init__(self, on_message: Callable[[str, str], None] | None = None) -> None:
         self.warnings: list[str] = []
         self.errors: list[str] = []
         self._on_message = on_message
@@ -122,7 +123,7 @@ class YtDlpLogCapture:
         return "\n".join(parts[-8:])
 
 
-def find_ffmpeg(custom_path: str = "") -> Optional[FFmpegInfo]:
+def find_ffmpeg(custom_path: str = "") -> FFmpegInfo | None:
     """Locate FFmpeg via custom path, system PATH, local bin, or imageio-ffmpeg."""
     candidates: list[tuple[Path, str]] = []
     if custom_path and custom_path.strip():
@@ -159,7 +160,7 @@ def find_ffmpeg(custom_path: str = "") -> Optional[FFmpegInfo]:
     return None
 
 
-def find_js_runtime() -> Optional[dict[str, dict[str, str]]]:
+def find_js_runtime() -> dict[str, dict[str, str]] | None:
     """Detect installed JS runtime (deno/node) for modern yt-dlp YouTube extraction."""
     for runtime in ("deno", "node"):
         found = shutil.which(runtime)
@@ -301,7 +302,7 @@ def _is_subtitle_error(message: str) -> bool:
 
 def build_extract_options(
     settings: AppSettings,
-    logger_obj: Optional[YtDlpLogCapture] = None,
+    logger_obj: YtDlpLogCapture | None = None,
     single_video_only: bool = False,
 ) -> dict[str, Any]:
     """Construct yt-dlp options for fast, flat metadata extraction."""
@@ -331,13 +332,13 @@ def build_download_options(
     settings: AppSettings,
     archive_path: Path,
     *,
-    ffmpeg_info: Optional[FFmpegInfo] = None,
+    ffmpeg_info: FFmpegInfo | None = None,
     adaptive_mode: bool = False,
     defer_merge: bool = False,
-    enable_subtitles: Optional[bool] = None,
-    progress_hook: Optional[Callable[[dict[str, Any]], None]] = None,
-    postprocessor_hook: Optional[Callable[[dict[str, Any]], None]] = None,
-    logger_obj: Optional[YtDlpLogCapture] = None,
+    enable_subtitles: bool | None = None,
+    progress_hook: Callable[[dict[str, Any]], None] | None = None,
+    postprocessor_hook: Callable[[dict[str, Any]], None] | None = None,
+    logger_obj: YtDlpLogCapture | None = None,
 ) -> dict[str, Any]:
     """Construct hardened yt-dlp options for downloading a single sequential item."""
     out_dir = Path(item.output_dir or settings.download_dir).expanduser()
@@ -482,7 +483,7 @@ def _make_deferred_ydl_class() -> type[Any]:
     class _DeferredMergeYDL(yt_dlp.YoutubeDL):
         def __init__(self, params: dict[str, Any]) -> None:
             super().__init__(params)
-            self.captured_handoff: Optional[dict[str, Any]] = None
+            self.captured_handoff: dict[str, Any] | None = None
 
         def post_process(self, filename: str, info: dict[str, Any], files_to_move: Any = None) -> dict[str, Any]:
             self.captured_handoff = {
@@ -548,7 +549,7 @@ def _collect_existing_subtitle_tracks(out_dir: Path, stem: str) -> list[Subtitle
     return sorted(tracks, key=lambda t: t.path.name.lower())
 
 
-def _split_video_and_audio(files: list[str], ffmpeg_path: str) -> tuple[Optional[Path], Optional[Path], list[Path]]:
+def _split_video_and_audio(files: list[str], ffmpeg_path: str) -> tuple[Path | None, Path | None, list[Path]]:
     """Identify primary video stream, primary audio stream, and any extra files."""
     video_candidates: list[Path] = []
     audio_candidates: list[Path] = []
@@ -579,14 +580,14 @@ def _split_video_and_audio(files: list[str], ffmpeg_path: str) -> tuple[Optional
 class DownloadEngine:
     """High-level extraction and single-item robust download facade around yt-dlp + FFmpeg."""
 
-    def __init__(self, ydl_factory: Optional[Callable[[dict[str, Any]], Any]] = None) -> None:
+    def __init__(self, ydl_factory: Callable[[dict[str, Any]], Any] | None = None) -> None:
         self._custom_ydl_factory = ydl_factory
 
     def extract_url(
         self,
         url: str,
         settings: AppSettings,
-        quality: Optional[str] = None,
+        quality: str | None = None,
         single_video_only: bool = False,
     ) -> ExtractedPlaylist:
         """Extract playlist entries (preserving exact order) or a single video."""
@@ -712,9 +713,9 @@ class DownloadEngine:
         settings: AppSettings,
         ffmpeg_info: FFmpegInfo,
         cancel_event: threading.Event,
-        on_progress: Optional[Callable[[DownloadProgress], None]],
-        on_log: Optional[Callable[[str, str], None]],
-    ) -> Optional[DownloadResult]:
+        on_progress: Callable[[DownloadProgress], None] | None,
+        on_log: Callable[[str, str], None] | None,
+    ) -> DownloadResult | None:
         groups = discover_unmerged_groups(
             out_dir,
             video_id_filter=item.video_id if item.video_id else None,
@@ -776,8 +777,8 @@ class DownloadEngine:
         *,
         cancel_event: threading.Event,
         adaptive_mode: bool = False,
-        on_progress: Optional[Callable[[DownloadProgress], None]] = None,
-        on_log: Optional[Callable[[str, str], None]] = None,
+        on_progress: Callable[[DownloadProgress], None] | None = None,
+        on_log: Callable[[str, str], None] | None = None,
     ) -> DownloadResult:
         """Download exactly one queue item robustly with single-pass FFmpeg merge & subtitle embedding."""
         ffmpeg_info = find_ffmpeg(settings.ffmpeg_path)
@@ -814,7 +815,7 @@ class DownloadEngine:
             if recovered is not None:
                 return recovered
 
-        def _run_attempt(enable_subs: bool) -> tuple[Optional[DownloadResult], Optional[dict[str, Any]], YtDlpLogCapture, str]:
+        def _run_attempt(enable_subs: bool) -> tuple[DownloadResult | None, dict[str, Any] | None, YtDlpLogCapture, str]:
             log_cap = YtDlpLogCapture(on_message=on_log)
             detector = ThrottleDetector(
                 speed_threshold_bps=settings.throttle_speed_threshold_bps,
@@ -935,7 +936,7 @@ class DownloadEngine:
                 _deferred_ydl_factory if use_deferred_merge else _default_ydl_factory
             )
 
-            handoff: Optional[dict[str, Any]] = None
+            handoff: dict[str, Any] | None = None
             try:
                 with factory(opts) as ydl:
                     info = ydl.extract_info(item.url, download=True)
