@@ -1,14 +1,9 @@
-"""Windows power efficiency, per-user startup registration & single-instance IPC.
-
-Zero external dependencies (stdlib winreg/ctypes + QtNetwork QLocalServer).
-"""
+"""Cross-platform power efficiency, startup registration & single-instance IPC."""
 
 from __future__ import annotations
 
-import ctypes
 import hashlib
 import logging
-import os
 import sys
 from pathlib import Path
 
@@ -17,68 +12,49 @@ from PySide6.QtNetwork import QLocalServer, QLocalSocket
 
 from app.config import get_app_dir, get_data_dir, get_data_dir_override, is_frozen
 from app.models import AppSettings
+from app.platform_adapter import (
+    APP_USER_MODEL_ID,
+    RUN_KEY_PATH,
+    RUN_VALUE_NAME,
+    get_startup_adapter,
+)
 
 logger = logging.getLogger("yt_downloader.power")
 
-RUN_KEY_PATH = r"Software\Microsoft\Windows\CurrentVersion\Run"
-RUN_VALUE_NAME = "YouTubePlaylistDownloader"
-APP_USER_MODEL_ID = "YouTubePlaylistDownloader.Desktop.1"
-_BELOW_NORMAL_PRIORITY_CLASS = 0x00004000
+__all__ = [
+    "APP_USER_MODEL_ID",
+    "RUN_KEY_PATH",
+    "RUN_VALUE_NAME",
+    "SingleInstanceGuard",
+    "get_registered_startup_command",
+    "get_startup_command",
+    "has_resumable_work",
+    "is_on_battery",
+    "is_startup_registered",
+    "set_background_process_priority",
+    "set_startup_registered",
+    "set_windows_app_id",
+    "sync_startup_registration",
+]
 
 
 def set_windows_app_id(app_id: str = APP_USER_MODEL_ID) -> bool:
-    """Set explicit AppUserModelID so Windows Task Manager/Taskbar identify the app cleanly."""
-    if os.name != "nt":
-        return False
-    try:
-        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(app_id)
-        return True
-    except Exception as exc:
-        logger.debug("Could not set AppUserModelID: %s", exc)
-        return False
+    """Set explicit AppUserModelID on Windows so Task Manager/Taskbar identify the app cleanly."""
+    return get_startup_adapter().set_app_id(app_id)
 
 
 def set_background_process_priority() -> bool:
-    """Lower process priority on Windows so background downloads stay silent & battery-friendly."""
-    if os.name != "nt":
-        return False
-    try:
-        kernel32 = ctypes.windll.kernel32
-        handle = kernel32.GetCurrentProcess()
-        return bool(kernel32.SetPriorityClass(handle, _BELOW_NORMAL_PRIORITY_CLASS))
-    except Exception as exc:
-        logger.debug("Could not lower process priority: %s", exc)
-        return False
+    """Lower process priority so background downloads stay silent & battery-friendly."""
+    return get_startup_adapter().set_background_priority()
 
 
 def is_on_battery() -> bool | None:
     """Return True if running on battery, False if plugged in, None if unknown."""
-    if os.name != "nt":
-        return None
-    try:
-        class _SYSTEM_POWER_STATUS(ctypes.Structure):
-            _fields_ = [
-                ("ACLineStatus", ctypes.c_ubyte),
-                ("BatteryFlag", ctypes.c_ubyte),
-                ("BatteryLifePercent", ctypes.c_ubyte),
-                ("SystemStatusFlag", ctypes.c_ubyte),
-                ("BatteryLifeTime", ctypes.c_ulong),
-                ("BatteryFullLifeTime", ctypes.c_ulong),
-            ]
-
-        status = _SYSTEM_POWER_STATUS()
-        if ctypes.windll.kernel32.GetSystemPowerStatus(ctypes.byref(status)):
-            if status.ACLineStatus == 0:
-                return True
-            if status.ACLineStatus == 1:
-                return False
-    except Exception:
-        pass
-    return None
+    return get_startup_adapter().is_on_battery()
 
 
 def get_startup_command(data_dir_override: Path | None = None) -> str:
-    """Return the exact Windows Run command launching this app silently with --background."""
+    """Return the OS autostart command launching this app silently with --background."""
     override = data_dir_override if data_dir_override is not None else get_data_dir_override()
 
     if is_frozen():
@@ -88,17 +64,16 @@ def get_startup_command(data_dir_override: Path | None = None) -> str:
             cmd += f' --data-dir "{override.resolve()}"'
         return cmd
 
-    # Prefer the branded EXE when built so Task Manager -> Startup apps shows
+    # Prefer the branded EXE when built on Windows so Task Manager -> Startup apps shows
     # "YouTube Playlist Downloader" (not "Python") while keeping the same data folder.
     dist_exe = get_app_dir() / "dist" / "YouTubeDownloader.exe"
-    if dist_exe.is_file():
+    if sys.platform.startswith("win") and dist_exe.is_file():
         data_dir = (override if override is not None else get_data_dir()).resolve()
         return f'"{dist_exe.resolve()}" --background --data-dir "{data_dir}"'
 
-    # Fall back to pythonw.exe when running from source without a built EXE.
     py_exe = Path(sys.executable).resolve()
     pythonw = py_exe.with_name("pythonw.exe")
-    runner = pythonw if pythonw.is_file() else py_exe
+    runner = pythonw if (sys.platform.startswith("win") and pythonw.is_file()) else py_exe
     main_py = (get_app_dir() / "main.py").resolve()
     cmd = f'"{runner}" "{main_py}" --background'
     if override is not None:
@@ -107,18 +82,7 @@ def get_startup_command(data_dir_override: Path | None = None) -> str:
 
 
 def get_registered_startup_command() -> str | None:
-    if os.name != "nt":
-        return None
-    try:
-        import winreg
-
-        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY_PATH, 0, winreg.KEY_READ) as key:
-            val, _ = winreg.QueryValueEx(key, RUN_VALUE_NAME)
-            return str(val) if val else None
-    except FileNotFoundError:
-        return None
-    except OSError:
-        return None
+    return get_startup_adapter().get_registered_command()
 
 
 def is_startup_registered() -> bool:
@@ -126,29 +90,9 @@ def is_startup_registered() -> bool:
 
 
 def set_startup_registered(enabled: bool) -> bool:
-    """Add or remove the per-user HKCU Run entry (requires zero admin permissions)."""
-    if os.name != "nt":
-        return False
-    try:
-        import winreg
-
-        with winreg.CreateKeyEx(
-            winreg.HKEY_CURRENT_USER, RUN_KEY_PATH, 0, winreg.KEY_SET_VALUE
-        ) as key:
-            if enabled:
-                cmd = get_startup_command()
-                winreg.SetValueEx(key, RUN_VALUE_NAME, 0, winreg.REG_SZ, cmd)
-                logger.info("Registered Windows silent auto-resume startup entry.")
-            else:
-                try:
-                    winreg.DeleteValue(key, RUN_VALUE_NAME)
-                    logger.info("Removed Windows startup entry (no unfinished downloads).")
-                except FileNotFoundError:
-                    pass
-        return True
-    except OSError as exc:
-        logger.warning("Could not update Windows startup entry: %s", exc)
-        return False
+    """Add or remove the per-user startup entry via the active platform adapter."""
+    cmd = get_startup_command() if enabled else None
+    return get_startup_adapter().set_registered_command(cmd)
 
 
 def has_resumable_work(stats: dict[str, int]) -> bool:
@@ -165,14 +109,13 @@ def has_resumable_work(stats: dict[str, int]) -> bool:
 def sync_startup_registration(
     settings: AppSettings, stats: dict[str, int] | None = None
 ) -> bool:
-    """Keep HKCU Run entry registered whenever auto-resume is enabled.
+    """Keep the per-user startup entry registered whenever auto-resume is enabled.
 
-    This guarantees the app remains visible in Windows Task Manager -> Startup apps.
-    When Windows restarts with no unfinished downloads, --background exits immediately
-    instead of staying resident. Existing Task Manager disable state in
-    StartupApproved\\Run is never modified.
+    On Windows this keeps the app visible in Task Manager -> Startup apps while
+    leaving StartupApproved\\Run untouched. On restart, --background exits
+    immediately if no unfinished downloads remain.
     """
-    _ = stats  # kept for backward-compatible callers
+    _ = stats
     should_register = bool(settings.auto_resume_on_startup)
     current_cmd = get_registered_startup_command()
     if should_register:
@@ -211,7 +154,6 @@ class SingleInstanceGuard(QObject):
             socket.write(b"SHOW\n")
             socket.flush()
             socket.waitForBytesWritten(timeout_ms)
-        # Wait briefly for Windows named pipe delivery before closing.
         socket.waitForDisconnected(400)
         socket.disconnectFromServer()
         return True

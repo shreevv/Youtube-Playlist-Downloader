@@ -7,6 +7,9 @@ license = { file = "LICENSE" }
 requires-python = ">=3.12"
 keywords = ["youtube", "playlist", "downloader", "yt-dlp", "pyside6", "ffmpeg", "windows", "desktop"]
 
+[project.scripts]
+ytpd-cli = "app.cli:main"
+
 [project.urls]
 Homepage = "https://github.com/shreevv/Youtube-Playlist-Downloader"
 Repository = "https://github.com/shreevv/Youtube-Playlist-Downloader"

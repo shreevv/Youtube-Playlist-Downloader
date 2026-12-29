@@ -1,0 +1,21 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.6.0.schema.json
+PackageIdentifier: shreevv.YouTubePlaylistDownloader
+PackageVersion: 1.1.0
+PackageLocale: en-US
+Publisher: shreevv
+PublisherUrl: https://github.com/shreevv/Youtube-Playlist-Downloader
+PackageName: YouTube Playlist Downloader
+PackageUrl: https://github.com/shreevv/Youtube-Playlist-Downloader
+License: MIT
+LicenseUrl: https://github.com/shreevv/Youtube-Playlist-Downloader/blob/main/LICENSE
+ShortDescription: Offline desktop YouTube playlist downloader with embedded subtitles, single-pass FFmpeg merging, Smart Recovery, and Watch Mode.
+Tags:
+  - youtube
+  - playlist
+  - downloader
+  - yt-dlp
+  - ffmpeg
+  - subtitles
+ReleaseNotesUrl: https://github.com/shreevv/Youtube-Playlist-Downloader/releases/tag/v1.1.0
+ManifestType: defaultLocale
+ManifestVersion: 1.6.0

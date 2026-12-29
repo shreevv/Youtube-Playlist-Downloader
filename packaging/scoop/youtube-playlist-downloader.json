@@ -1,0 +1,28 @@
+{
+  "version": "1.1.0",
+  "description": "Offline desktop application for sequential YouTube playlist downloads, embedded subtitles, single-pass FFmpeg merging, Smart Recovery, and Watch Mode syncing.",
+  "homepage": "https://github.com/shreevv/Youtube-Playlist-Downloader",
+  "license": "MIT",
+  "architecture": {
+    "64bit": {
+      "url": "https://github.com/shreevv/Youtube-Playlist-Downloader/releases/download/v1.1.0/YouTubeDownloader-Portable-Windows-x64.zip",
+      "hash": "918119c18efa75890bf1b81c83fde9866eb1639c81fba0649ba44528ff4da616"
+    }
+  },
+  "bin": "YouTubeDownloader.exe",
+  "shortcuts": [
+    [
+      "YouTubeDownloader.exe",
+      "YouTube Playlist Downloader"
+    ]
+  ],
+  "persist": "data",
+  "checkver": "github",
+  "autoupdate": {
+    "architecture": {
+      "64bit": {
+        "url": "https://github.com/shreevv/Youtube-Playlist-Downloader/releases/download/v$version/YouTubeDownloader-Portable-Windows-x64.zip"
+      }
+    }
+  }
+}
