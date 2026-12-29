@@ -1,0 +1,54 @@
+name: Bug report
+description: Report a crash, download error, merge issue, or UI bug.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting an issue! **Never attach `cookies.txt`, `downloader.db`, or private URLs.**
+
+  - type: input
+    id: app_version
+    attributes:
+      label: Application Version
+      placeholder: "e.g., v1.1.0 (Installer / Portable EXE / run.bat)"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: os_version
+    attributes:
+      label: Operating System
+      options:
+        - Windows 11 (x64)
+        - Windows 10 (x64)
+        - Other
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Clear summary of the bug and what you expected instead.
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce
+      placeholder: |
+        1. Open ...
+        2. Paste URL / click ...
+        3. Observe error ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Sanitized Log Excerpt
+      description: Relevant lines from `data\logs\app.log` (remove personal paths or cookies).
+      render: text

@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Troubleshooting & FAQ
+    url: https://github.com/shreevv/Youtube-Playlist-Downloader/blob/main/docs/faq.md
+    about: Check common answers for HTTP 429, bot checks, slow speeds, and repair workflows first.
+  - name: Security Vulnerability
+    url: https://github.com/shreevv/Youtube-Playlist-Downloader/blob/main/SECURITY.md
+    about: Please report security issues responsibly rather than in a public issue.

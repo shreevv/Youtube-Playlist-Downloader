@@ -29,15 +29,20 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt -r requirements-dev.txt
 
+      - name: Lint with Ruff
+        run: ruff check .
+
       - name: Run automated test suite
         env:
           QT_QPA_PLATFORM: offscreen
-        run: pytest -v
+        run: pytest -v --cov=app --cov-report=term-missing
 
-      - name: Generate branding assets
+      - name: Generate branding assets & SPDX SBOM
         env:
           QT_QPA_PLATFORM: offscreen
-        run: python packaging/generate_assets.py
+        run: |
+          python packaging/generate_assets.py
+          python packaging/generate_sbom.py --output dist/sbom.spdx.json
 
       - name: Build portable Windows executable
         run: |
@@ -51,6 +56,15 @@ jobs:
           }
           $size = [Math]::Round((Get-Item "dist/YouTubeDownloader.exe").Length / 1MB, 1)
           Write-Host "Portable EXE ready: $size MB"
+
+      - name: Package portable ZIP archive
+        shell: pwsh
+        run: |
+          $stage = "build/portable"
+          Remove-Item -Recurse -Force $stage -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory -Path $stage | Out-Null
+          Copy-Item "dist/YouTubeDownloader.exe", "README.md", "LICENSE", "THIRD_PARTY_NOTICES.md", "dist/sbom.spdx.json" -Destination $stage
+          Compress-Archive -Path "$stage/*" -DestinationPath "dist/YouTubeDownloader-Portable-Windows-x64.zip" -Force
 
       - name: Install Inno Setup (if missing)
         shell: pwsh
@@ -67,41 +81,61 @@ jobs:
           & $iscc packaging/installer.iss
           Get-ChildItem dist/installer -File | Select-Object Name, Length
 
+      - name: Generate SHA-256 checksums
+        shell: pwsh
+        run: |
+          $targets = @(
+            "dist/YouTubeDownloader.exe",
+            "dist/YouTubeDownloader-Portable-Windows-x64.zip",
+            "dist/sbom.spdx.json"
+          ) + (Get-ChildItem "dist/installer/*.exe" | ForEach-Object { $_.FullName })
+          $lines = foreach ($file in $targets) {
+            $h = Get-FileHash -Path $file -Algorithm SHA256
+            "$($h.Hash.ToLower())  $([System.IO.Path]::GetFileName($file))"
+          }
+          $lines | Set-Content -Path "dist/SHA256SUMS.txt" -Encoding ASCII
+          Get-Content "dist/SHA256SUMS.txt"
+
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
           name: youtube-playlist-downloader-windows
           path: |
             dist/YouTubeDownloader.exe
+            dist/YouTubeDownloader-Portable-Windows-x64.zip
             dist/installer/*.exe
+            dist/sbom.spdx.json
+            dist/SHA256SUMS.txt
 
       - name: Publish GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
           name: "YouTube Playlist Downloader ${{ github.ref_name }}"
-          generate_release_notes: false
+          generate_release_notes: true
           body: |
             ## YouTube Playlist Downloader ${{ github.ref_name }}
 
-            An offline Windows desktop application for sequential YouTube playlist downloading with embedded subtitles, single-pass FFmpeg merging, and Smart Recovery.
+            An offline Windows desktop application for sequential YouTube playlist downloading with embedded subtitles, single-pass FFmpeg merging, Smart Recovery, ultra-low battery usage, and silent restart auto-resume.
 
-            ### Downloads
+            ### Release Assets
             - **`YouTubeDownloader-Setup-*.exe`** — Recommended Windows installer (Start Menu & optional desktop shortcut)
-            - **`YouTubeDownloader.exe`** — Portable standalone executable (no install required)
+            - **`YouTubeDownloader-Portable-Windows-x64.zip`** — Portable archive (`YouTubeDownloader.exe` + docs + license + notices + SBOM)
+            - **`YouTubeDownloader.exe`** — Standalone portable executable
+            - **`sbom.spdx.json`** — SPDX 2.3 Software Bill of Materials
+            - **`SHA256SUMS.txt`** — SHA-256 verification checksums
 
-            ### Key Features
-            - Redesigned dark desktop UI with sidebar navigation: Dashboard, Analyze, Queue, History, Playlists, Repair & Settings
-            - Playlist Analysis & Video Selection with thumbnails, channel info, total duration & checkboxes
-            - Strict single-request-at-a-time safety (`yt-dlp-ejs` offline JS solver + `16 MB` RAM buffer)
-            - Embedded subtitles inside video files (`MP4` `mov_text` / `MKV` `srt`)
-            - Single-pass FFmpeg merging with live progress, atomic verification, MP4→MKV fallback & Repair Unmerged tool
-            - Smart Traffic Protection with HTTP 429 auto-pause/auto-resume countdowns
-            - Local SQLite download history, `archive.txt` sync, and optional browser cookie support
+            ### Verify Integrity (PowerShell)
+            ```powershell
+            Get-FileHash .\YouTubeDownloader.exe -Algorithm SHA256
+            ```
 
             ### System Requirements
             - Windows 10 / 11 (64-bit)
-            - FFmpeg and offline JS challenge solver scripts are bundled; Node.js is optional for local JS execution if installed.
+            - FFmpeg and offline `yt-dlp-ejs` challenge solver scripts are bundled; Node.js (`v22+`) is optional for local JS challenge solving.
           files: |
             dist/YouTubeDownloader.exe
+            dist/YouTubeDownloader-Portable-Windows-x64.zip
             dist/installer/*.exe
+            dist/sbom.spdx.json
+            dist/SHA256SUMS.txt

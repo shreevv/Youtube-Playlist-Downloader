@@ -1,0 +1,47 @@
+[project]
+name = "youtube-playlist-downloader"
+version = "1.1.0"
+description = "Offline Windows desktop application for sequential YouTube playlist downloads, embedded subtitles, single-pass FFmpeg merging, and Smart Recovery."
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.12"
+keywords = ["youtube", "playlist", "downloader", "yt-dlp", "pyside6", "ffmpeg", "windows", "desktop"]
+
+[project.urls]
+Homepage = "https://github.com/shreevv/Youtube-Playlist-Downloader"
+Repository = "https://github.com/shreevv/Youtube-Playlist-Downloader"
+Issues = "https://github.com/shreevv/Youtube-Playlist-Downloader/issues"
+Changelog = "https://github.com/shreevv/Youtube-Playlist-Downloader/blob/main/CHANGELOG.md"
+
+[tool.ruff]
+target-version = "py312"
+line-length = 110
+exclude = [".venv", "build", "dist", "data", "site", "__pycache__"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B"]
+ignore = [
+  "E501",   # Long user-facing strings & QSS tokens kept readable
+  "B008",   # Qt default arguments
+  "UP007",  # Optional[...] preserved for clarity in existing modules
+  "UP006",  # Non-breaking type annotations across existing modules
+  "UP042",  # Preserve (str, Enum) formatting compatibility
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S101", "B011"]
+"packaging/youtube_downloader.spec" = ["F821"]
+"packaging/capture_screenshots.py" = ["E402"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+
+[tool.coverage.run]
+source = ["app"]
+omit = ["app/ui/*", "tests/*"]
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = false
+precision = 1

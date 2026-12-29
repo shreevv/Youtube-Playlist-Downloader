@@ -1,0 +1,20 @@
+cff-version: 1.2.0
+message: "If you use this software in research, technical reports, or documentation, please cite it using the metadata below."
+title: "YouTube Playlist Downloader"
+version: 1.1.0
+date-released: 2026-12-29
+type: software
+license: MIT
+repository-code: "https://github.com/shreevv/Youtube-Playlist-Downloader"
+url: "https://github.com/shreevv/Youtube-Playlist-Downloader"
+authors:
+  - name: "YouTube Playlist Downloader Contributors"
+    alias: "shreevv"
+keywords:
+  - youtube
+  - playlist-downloader
+  - yt-dlp
+  - ffmpeg
+  - pyside6
+  - windows
+  - offline-desktop
